@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {buildPlayback,describeRoll,rootingHint,raceMoment,LAND,MOVE,MOVE_END,PIPS,SILKS,HURDLE_SPACE} from './playback.mjs';
 import voice from './voice.json';
 import extraVoice from './voice-variety.json';
@@ -10,10 +10,16 @@ import {RaceIntro} from './RaceIntro';
 import {AudioControls,useRaceAudio} from './AudioControls';
 import {raceAudio} from './audio-session';
 import './broadcast.css';
+import './race-layout.css';
 
 const readPreference=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const savePreference=(key,value)=>{try{localStorage.setItem(key,String(value));}catch{}};
 const commentary={...voice,...extraVoice};
+const COMPACT_RACE='(orientation: landscape) and (max-height: 600px)';
+
+function DiceTray({frame,roll,magic,follow}){
+  return <div className="tv-dice" role="img" aria-label={frame?.rolling?'Dice rolling':roll?'Dice '+roll.dice.join(' and '):'Dice ready'}><span>Roll {Math.max(0,(frame?.index??-1)+1)}</span><div className="tv-dice-tray">{(frame?.dice||[0,0]).map((value,id)=><span key={id} className="tv-die-slot" style={{'--die-tilt':(id%2?-4:4)+'deg','--die-delay':id*.035+'s'}}>{magic&&<small>{id===0?'Horse':'Spaces'}</small>}<Dice follow={magic&&id===1?-1:follow} value={value} rolling={frame?.rolling} revealed={frame?.revealed} weather={!frame?.rolling&&roll?.mudDieIdx===id?'is-mud':!frame?.rolling&&roll?.fogDieIdx===id?'is-fog':null}/></span>)}</div></div>;
+}
 
 function Dice({value,rolling,revealed,weather,follow}){
   return <span aria-hidden="true" style={{'--die-silk':SILKS[value-1]||'#f4e3c1'}} className={'tv-die'+(rolling?' is-rolling':'')+(revealed?' is-landed':'')+(value>0&&!rolling&&value===follow+1?' is-hit':'')+(weather?' '+weather:'')}>
@@ -52,6 +58,29 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const choose=id=>{setLocalFollow(id);savePreference(savedKey,id);onFollow?.(id);};
   const [viewMode,setViewMode]=useState(()=>readPreference('track-view',window.matchMedia('(prefers-reduced-motion: reduce)').matches?'board':'trackside'));
   const [viewStatus,setViewStatus]=useState('loading');
+  const [compact,setCompact]=useState(()=>window.matchMedia(COMPACT_RACE).matches);
+  const [expanded,setExpanded]=useState(false),[runnersOpen,setRunnersOpen]=useState(false);
+  const runnersId=useId();
+  const broadcastRef=useRef(null),expandButton=useRef(null),runnersButton=useRef(null),runnersClose=useRef(null);
+  useEffect(()=>{const media=window.matchMedia(COMPACT_RACE),sync=()=>setCompact(media.matches);media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync);},[]);
+  useEffect(()=>{if(!compact&&!expanded)setRunnersOpen(false);},[compact,expanded]);
+  useEffect(()=>{if(runnersOpen)runnersClose.current?.focus({preventScroll:true});},[runnersOpen]);
+  const closeRunners=()=>{setRunnersOpen(false);runnersButton.current?.focus({preventScroll:true});};
+  useEffect(()=>{
+    if(!expanded)return;
+    const overflow=document.body.style.overflow,previousFocus=document.activeElement,hidden=[];
+    document.body.style.overflow='hidden';
+    // Keep the same canvas and playback mounted. Only the surrounding interface steps aside.
+    for(let node=broadcastRef.current;node&&node!==document.body;node=node.parentElement){
+      for(const sibling of node.parentElement?.children||[])if(sibling!==node&&!sibling.contains(broadcastRef.current)&&!sibling.classList.contains('track-audio-panel')){
+        hidden.push([sibling,sibling.inert]);sibling.inert=true;
+      }
+    }
+    expandButton.current?.focus({preventScroll:true});
+    const escape=event=>{if(event.key==='Escape'&&!document.querySelector('.track-audio-panel')){setExpanded(false);setRunnersOpen(false);}};
+    document.addEventListener('keydown',escape);
+    return()=>{document.body.style.overflow=overflow;hidden.forEach(([node,inert])=>{node.inert=inert;});document.removeEventListener('keydown',escape);if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});};
+  },[expanded]);
   const audioState=useRaceAudio(),soundOn=audioState.enabled,audioMix=audioState.mix;
   const [display,setDisplay]=useState(null);
   const [fullscreen,setFullscreen]=useState(Boolean(document.fullscreenElement));
@@ -168,11 +197,14 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const followLeft=frame?frame.goal-frame.exact[follow]:spaces;
   const flat=viewMode==='board'||viewStatus!=='ready'||frame?.contextLost;
   const moment=raceMoment(frame,follow,race.condition||'sunny');
-  return <section className={'track-broadcast'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')} aria-label="Race broadcast">
+  const stageLayout=compact||expanded;
+  return <section ref={broadcastRef} className={'track-broadcast'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')+(compact?' is-compact-race':'')+(expanded?' is-expanded':'')+(runnersOpen?' has-runners-open':'')} aria-label="Race broadcast">
     <header className="tv-heading"><div><p>{exhibition?'Exhibition replay':replay?'Replay':frame?.tiebreak?'Tiebreak':'Live at The Track'} · {frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</p><h1>{race.name}</h1></div>
       <div className="tv-tools"><select aria-label="Race view" value={viewMode} onChange={e=>{setViewMode(e.target.value);savePreference('track-view',e.target.value);}}><option value="trackside">Trackside 3D</option><option value="steady">Steady 3D</option><option value="board">Board view</option></select>
-        <AudioControls/>
-        {document.fullscreenEnabled&&<button className="tv-fullscreen" type="button" onClick={toggleFullscreen}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>}</div>
+        <AudioControls compact={stageLayout}/>
+        {stageLayout&&!flat&&<button ref={runnersButton} className="tv-runners-toggle" type="button" aria-expanded={runnersOpen} aria-controls={runnersId} onClick={()=>setRunnersOpen(open=>!open)}>Runners</button>}
+        <button ref={expandButton} className="tv-expand" type="button" aria-pressed={expanded} onClick={()=>{setExpanded(open=>!open);setRunnersOpen(false);}}>{expanded?'Exit expanded race':'Expand race'}</button>
+        {!stageLayout&&document.fullscreenEnabled&&<button className="tv-fullscreen" type="button" onClick={toggleFullscreen}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>}</div>
     </header>
     <div className="tv-race-layout">
     <div className="tv-situation">
@@ -183,17 +215,20 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     <div className="tv-video">
       {exhibition&&<RaceIntro raceId={race.id} condition={race.condition} controlRef={controlRef} showCountdown/>}
       <div ref={container} className="tv-viewport" aria-hidden="true"/>
+      {stageLayout&&<div className="tv-overlay-dice"><DiceTray {...{frame,roll,magic,follow}}/></div>}
       {frame&&flat&&<div className="tv-board-scene"><span>{viewStatus==='loading'&&viewMode!=='board'?'Preparing trackside view':'The course'} · {frame.goal} fixed spaces</span><RaceField {...{frame,names,follow}} onFollow={choose} flat/></div>}
       {!flat&&<div className="tv-shot-label">{frame?.tiebreak?`${frame.tieSpaces}-space tiebreak`:frame?.shot==='wire'?'At the wire':frame?.shot==='contest'?'The lead changes':frame?.shot==='gate'?'At the gate':'Trackside'}</div>}
       {!flat&&!frame?.countdown&&!frame?.done&&!frame?.tiePending&&<div key={frame?.index+':'+moment.kind} className={'tv-moment is-'+moment.kind} style={{'--moment-silk':SILKS[moment.horse]||'#e4c48b'}}><span>{moment.detail}</span><strong>{moment.title}</strong></div>}
-      {!flat&&frame?.tiePending&&<div className="tv-announcement">Tied at the wire <b>{frame.tieActive.map(i=>'#'+(i+1)).join(' + ')}</b><span>{frame.tieSpaces}-space tiebreak next</span></div>}
-      {!flat&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}
+      {(!flat||stageLayout)&&frame?.tiePending&&<div className="tv-announcement">Tied at the wire <b>{frame.tieActive.map(i=>'#'+(i+1)).join(' + ')}</b><span>{frame.tieSpaces}-space tiebreak next</span></div>}
+      {(!flat||stageLayout)&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}
+      {stageLayout&&<div className="tv-compact-status"><span><b style={{'--silk':SILKS[follow]}}>{follow+1}</b><strong title={names[follow]}>{names[follow]}</strong><em>{frame?.done&&frame.winner===follow?'Winner':followLeft+' left'}</em></span><span>{frame?.done?'Winner':leaders.length>1?'Leaders':'Leader'} <strong>{frame?.done?'#'+(frame.winner+1):leadLabel}</strong></span></div>}
     </div>
-    <div className="tv-sidebar">
-    <div className="tv-roll-panel"><div className="tv-dice" role="img" aria-label={frame?.rolling?'Dice rolling':roll?'Dice '+roll.dice.join(' and '):'Dice ready'}><span>Roll {Math.max(0,(frame?.index??-1)+1)}</span><div className="tv-dice-tray">{(frame?.dice||[0,0]).map((value,id)=><span key={id} className="tv-die-slot" style={{'--die-tilt':(id%2?-4:4)+'deg','--die-delay':id*.035+'s'}}>{magic&&<small>{id===0?'Horse':'Spaces'}</small>}<Dice follow={magic&&id===1?-1:follow} value={value} rolling={frame?.rolling} revealed={frame?.revealed} weather={!frame?.rolling&&roll?.mudDieIdx===id?'is-mud':!frame?.rolling&&roll?.fogDieIdx===id?'is-fog':null}/></span>)}</div></div>
+    <div id={runnersId} className="tv-sidebar" onKeyDown={event=>{if(event.key==='Escape'&&runnersOpen){event.stopPropagation();closeRunners();}}}>
+    {stageLayout&&<div className="tv-runners-heading"><strong>Follow a runner</strong><button ref={runnersClose} type="button" onClick={closeRunners} aria-label="Close runners">✕</button></div>}
+    <div className="tv-roll-panel"><DiceTray {...{frame,roll,magic,follow}}/>
       <div className="tv-roll-copy" aria-live="polite"><p className="tv-call">{frame?.cue?.text||(frame?.rolling?'Here come the dice…':!history?'Loading the race…':frame?.done?names[frame.winner]+' wins.':roll?'The dice have landed.':'Pick your horse. Watch for its number.')}</p><p className="tv-effect">{frame?.rolling&&roll?'Last roll: ':''}{summary}</p></div></div>
-    {frame&&!flat&&<RaceField {...{frame,names,follow}} onFollow={choose}/>}
-    {flat&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}
+    {frame&&!flat&&<RaceField {...{frame,names,follow}} onFollow={id=>{choose(id);if(stageLayout)closeRunners();}}/>}
+    {flat&&!stageLayout&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}
     {frame?.historicalResult&&<p className="tv-history-note">Archived race: positions are shown as recorded. The official result is unchanged.</p>}
     <div className="tv-ticket">{exhibition?'Exhibition · no wagers or payouts':backed.length?<>Your ticket: {backed.map(id=>'#'+(id+1)+' $'+Number(bets[id]).toFixed(2)).join(' · ')}</>:'Following only · no ticket placed'}{owners?.[follow]?.username?' · Owner: '+owners[follow].username:''}</div>
     </div>
