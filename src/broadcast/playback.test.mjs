@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import * as engine from '../../functions/race-engine.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {PerspectiveCamera,Vector3} from 'three';
 import {buildPlayback,worldAt,rootingHint,raceMoment,describeRoll,shotAt,FIRST_ROLL,LAND,MOVE,MOVE_END,NOSE,TRACK_FINISH} from './playback.mjs';
 const fixture=JSON.parse(readFileSync(new URL('./exhibition.json',import.meta.url),'utf8'));
 const voice=JSON.parse(readFileSync(new URL('./voice.json',import.meta.url),'utf8'));
@@ -113,6 +114,17 @@ test('home stretch camera stays fixed across rolls and the winning move',()=>{
   for(let t=FIRST_ROLL+16*3.5;t<playback.end+4;t+=.043){
     const frame=playback.sample(t);
     assert.deepEqual(shotAt(frame,1.8),reference);
+  }
+});
+test('the expanded finish shot keeps the finish approach visible after rotating upright',()=>{
+  for(const aspect of [390/844,568/260,844/290,1.5])for(const roundTrip of [false,true]){
+    const frame={shot:'wire',finishX:roundTrip?0:72,roundTrip};
+    const shot=shotAt(frame,aspect),camera=new PerspectiveCamera(shot.fov,aspect,.07,400);
+    camera.position.set(...shot.from);camera.lookAt(...shot.at);camera.updateMatrixWorld();
+    for(const offset of [-12,-6,0,3])for(const lane of [-3.9,3.9]){
+      const point=new Vector3(frame.finishX+offset*(roundTrip?-1:1),1.2,lane).project(camera);
+      assert.ok(Math.abs(point.x)<1&&Math.abs(point.y)<1,`runner cropped at ${aspect}, return=${roundTrip}, offset=${offset}, lane=${lane}`);
+    }
   }
 });
 test('rooting cues use current positions and respect weather',()=>{

@@ -161,7 +161,10 @@ export function shotAt(frame,aspect,reduced=false){
   const narrow=aspect<1.5;
   if(frame.shot==='wire'&&!frame.steady){
     const center=frame.finishX+(frame.roundTrip?7:-7);
-    return {from:[center,10,narrow?22:18],at:[center,.5,0],fov:narrow?51:44};
+    // A rotated expanded phone can be much taller than the normal race panel.
+    // Preserve the finish shot's horizontal coverage instead of cropping its runners.
+    const fit=Math.max(1,1.5/Math.max(.35,aspect));
+    return {from:[center,.5+9.5*fit,(narrow?22:18)*fit],at:[center,.5,0],fov:narrow?51:44};
   }
   const xs=frame.active.map(id=>frame.world[id]);
   const lo=Math.min(...xs),hi=Math.max(...xs),span=Math.max(15,hi-lo+9);

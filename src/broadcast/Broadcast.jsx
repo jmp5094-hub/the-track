@@ -62,6 +62,8 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const [expanded,setExpanded]=useState(false),[runnersOpen,setRunnersOpen]=useState(false);
   const runnersId=useId();
   const broadcastRef=useRef(null),expandButton=useRef(null),runnersButton=useRef(null),runnersClose=useRef(null);
+  // A race entered from a scrolled lobby must expose its controls below the fixed navigation.
+  useEffect(()=>{if(!replay)window.scrollTo(0,0);},[race.id,replay]);
   useEffect(()=>{const media=window.matchMedia(COMPACT_RACE),sync=()=>setCompact(media.matches);media.addEventListener('change',sync);return()=>media.removeEventListener('change',sync);},[]);
   useEffect(()=>{if(!compact&&!expanded)setRunnersOpen(false);},[compact,expanded]);
   useEffect(()=>{if(runnersOpen)runnersClose.current?.focus({preventScroll:true});},[runnersOpen]);
