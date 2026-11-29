@@ -1,8 +1,8 @@
 import {useCallback,useMemo,useRef,useState} from 'react';
 import {Broadcast} from './Broadcast';
-import {FIRST_ROLL,buildPlayback} from './playback.mjs';
+import {buildPlayback} from './playback.mjs';
 import {INTRO_SECONDS} from './intro-plan.mjs';
-import {simulateV3,RACE_FORMATS,validConditions} from '../../functions/race-rules.mjs';
+import {simulateV4,RACE_FORMATS,validConditions} from '../../functions/race-rules.mjs';
 import '../track-theme.css';
 import './exhibition.css';
 
@@ -12,7 +12,7 @@ export default function Exhibition(){
   const params=new URLSearchParams(location.search);
   const [setup,setSetup]=useState(()=>setups.find(s=>s.type===params.get('type')&&s.condition===(params.get('condition')||'sunny'))||setups[0]);
   const seed=Number(params.get('seed')||33);
-  const history=useMemo(()=>simulateV3(setup.type,setup.condition,Number.isFinite(seed)?seed:33),[setup,seed]);
+  const history=useMemo(()=>simulateV4(setup.type,setup.condition,Number.isFinite(seed)?seed:33),[setup,seed]);
   const race=useMemo(()=>({id:'exhibition-'+setup.id+'-'+seed,name:'The Brass Cup',...setup}),[setup,seed]);
   const playback=useMemo(()=>buildPlayback(history,3500,12,3,{},setup.type,setup.condition),[history,setup]);
   const control=useRef({time:-INTRO_SECONDS,paused:true,speed:1,version:0});
@@ -28,8 +28,9 @@ export default function Exhibition(){
     <div className="exhibition-controls" aria-label="Exhibition playback">
       <select aria-label="Race setup" value={setup.id} onChange={e=>{go(-INTRO_SECONDS,false);setSetup(setups.find(s=>s.id===e.target.value));}}>{setups.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select>
       <button className="exhibition-play" type="button" onClick={toggle}>{finished?'Replay race':paused?(begun?'Resume race':'Watch demo race'):'Pause race'}</button>
-      <button type="button" onClick={()=>go(FIRST_ROLL+Math.max(0,history.rolls.length-4)*3.5-.05)}>Closing stretch</button>
-      {keyMoment>=0&&<button type="button" onClick={()=>go(FIRST_ROLL+keyMoment*3.5-.05)}>{setup.type==='hurdle'?'First jump':'First turn'}</button>}
+      <button type="button" onClick={()=>go(playback.starts[Math.max(0,history.rolls.length-4)]-.05)}>Closing stretch</button>
+      {keyMoment>=0&&<button type="button" onClick={()=>go(playback.starts[keyMoment]-.05)}>{setup.type==='hurdle'?'First jump':'First turn'}</button>}
+      {history.rolls.some(r=>r.phase==='tiebreak')&&<button type="button" onClick={()=>go(playback.starts[history.rolls.findIndex(r=>r.phase==='tiebreak')-1]+2.45)}>Watch tie & roll-off</button>}
       <button type="button" onClick={()=>go(-INTRO_SECONDS,false)}>Restart</button>
       <button type="button" aria-label="Playback speed" onClick={()=>{const next=speed===1?2:1;control.current.speed=next;setSpeed(next);}}>{speed}×</button>
     </div>

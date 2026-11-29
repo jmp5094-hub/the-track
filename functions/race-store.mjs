@@ -1,8 +1,10 @@
+import {raceTimeline} from './race-timeline.mjs';
 import {simulateRaceWithHistory} from './race-engine.mjs';
 import {privateSeed,ENGINE_VERSION} from './race-rules.mjs';
 import {ODDS_SECONDS,bettingClosesAt,privateStartAt} from './race-timing.mjs';
 import {privateHostUid,privateMemberName} from './private-access.mjs';
 import {availableMemberName,validInviteToken} from './private-invites.mjs';
+import {privateAuctionState} from './private-auction.mjs';
 
 export const money=value=>Math.round(Number(value)*100)/100;
 export function cleanTicket(input) {
@@ -115,7 +117,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
     });
   }
   async function privateRace(user,code,action,payload={}){
-    if(!user?.uid||!['create','join','joinInvite','invite','lockJoins','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
+    if(!user?.uid||!['create','join','joinInvite','invite','lockJoins','openAuction','auctionBid','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
     return transact(async tx=>{
       const pr=ref('global','privateRaces'),ur=ref('users',user.uid);
       const [ps,us]=await Promise.all([tx.get(pr),tx.get(ur)]);
@@ -143,6 +145,18 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           if(action==='invite'){if(!race.inviteToken){if(!validInviteToken(payload.token))throw Error('Invalid invite');race.inviteToken=payload.token;}}
           else race.joinLocked=payload.locked===true;
         }
+        if(action==='openAuction'){
+          if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can open the auction'),{code:'permission-denied'});
+          if(race.entryMode!=='auction'||race.started||race.finished)throw Error('This auction cannot be opened');
+          if(!Number.isFinite(race.auction?.startedAt))race.auction={startedAt:clock(),highBids:{}};
+        }
+        if(action==='auctionBid'){
+          const auction=privateAuctionState(race,clock()),horse=payload.horse,amount=money(payload.amount);
+          if(race.started||race.finished||auction?.phase!=='live'||horse!==auction.currentHorseId)throw Error('Bidding for this horse has closed');
+          if(Object.values(auction.owners).some(owner=>owner?.uid===user.uid))throw Error('You already own a horse');
+          if(!Number.isFinite(amount)||amount>1000000||amount<Math.max(5,(auction.topBid?.amount||0)+1))throw Error('Enter a higher bid, up to 1,000,000 play-money credits');
+          race.auction={...race.auction,highBids:{...race.auction.highBids,[horse]:{uid:user.uid,username:user.username,amount}}};
+        }
         if(action==='redeem'){
           const isHost=privateHostUid(race)===user.uid;
           const targetName=payload?.memberName??memberName;
@@ -162,14 +176,21 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           const legacy=me.debited&&!Object.hasOwn(me,'legacyBankDebit')?{legacyBankDebit:me.pot||0}:{};
           race.members[user.username]={...me,...legacy,...ticket,confirmed:true,debited:false,uid:user.uid};
         }
-        if(action==='start'){if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can start this race'),{code:'permission-denied'});if(!race.started){race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;}}
+        if(action==='start'){if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can start this race'),{code:'permission-denied'});if(!race.started){if(race.entryMode==='auction'&&privateAuctionState(race,clock()).phase!=='complete')throw Error('Finish all six auction lots before starting the race');race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;}}
         if(action==='settle'){
           if(!race.started)throw Error('Race has not started');
           const result=simulateRaceWithHistory(race.raceType,race.condition||'sunny',race.seed??privateSeed(code),race.engineVersion||1);
-          if(clock()<privateStartAt(race)+1300+result.rolls.length*3500)throw Error('Race is still running');
+          if(clock()<privateStartAt(race)+raceTimeline(result).duration)throw Error('Race is still running');
           const totalPot=Object.values(race.members).reduce((n,m)=>n+(m.pot||0),0),totals={};
           for(const m of Object.values(race.members))for(const [id,amount] of Object.entries(m.bets||{}))totals[id]=(totals[id]||0)+amount;
-          const memberResults={};for(const [name,m] of Object.entries(race.members)){const o=priceTicket(m.bets||{},totalPot,totals,result.winner);memberResults[name]={...o,pot:m.pot||0,won:o.payout>0};}
+          const auction=privateAuctionState(race,clock());
+          const memberResults={};for(const [name,m] of Object.entries(race.members)){
+            const o=priceTicket(m.bets||{},totalPot,totals,result.winner);
+            const owned=auction&&Object.entries(auction.owners).find(([,owner])=>owner?.uid===m.uid);
+            const ownerPayout=auction?.owners[result.winner]?.uid===m.uid?auction.pot:0;
+            const auctionSpent=owned?.[1].amount||0,payout=money(o.payout+ownerPayout);
+            memberResults[name]={...o,pot:money((m.pot||0)+auctionSpent),payout,won:payout>0,...(auction?{betPayout:o.payout,ownerPayout,auctionSpent,ownedHorseId:owned?Number(owned[0]):null}:{})};
+          }
           race={...race,finished:true,winner:result.winner,memberResults,finishedAt:race.finishedAt??clock()};
         }
       }

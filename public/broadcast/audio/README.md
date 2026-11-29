@@ -12,6 +12,7 @@ Custom assets generated with ElevenLabs for The Track on November 27, 2026.
 - `dice-rattle.mp3` / `dice-land.mp3`: short resin-dice and felt-tray foley, synchronized with roll and settle.
 - `cheer.mp3` / `ooh.mp3`: distinct lead/jump and missed-chance crowd reactions. Missed chances have a three-roll cooldown; finishes take priority.
 - `victory.mp3`: a compact warm-brass finish flourish beneath the caller. New effects use -20 LUFS / -3 dBTP and the shared ducking/mute controls.
+- `tie-rolloff.mp3`: David Wolfe announces the tie and explains the separate three-space roll-off. Generated November 29, 2026 with Eleven v4; 10.48 seconds, normalized to -17 LUFS / -2 dBTP. Repeats if a roll-off also ties. Cue metadata: `src/broadcast/voice-tie.json`. Source flow: https://elevenlabs.io/app/flows/C5VwMWaSqz4l5w0EKM5i
 
 Polish asset source flow: https://elevenlabs.io/app/flows/eFk0tagdK02B5UTBZgJ9
 

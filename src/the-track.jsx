@@ -1,3 +1,6 @@
+import {horseLabel} from './data/horse-label.mjs';
+import {PrivateAuction} from './site/PrivateAuction';
+import {raceTimeline} from '../functions/race-timeline.mjs';
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {RunnerSilk} from './site/RunnerSilk';
 import {createRaceStore} from './data/race-store.mjs';
@@ -168,7 +171,7 @@ const HORSES = [
 ];
 
 // Get the display name for a horse — race-specific if generated, fallback to default
-const horseName  = (race, horseId) => race?.horses?.[horseId] ?? HORSES[horseId].name;
+const horseName  = (race, horseId) => horseLabel(horseId,race?.horses?.[horseId] ?? HORSES[horseId].name);
 const horseNameLoading = (race, horseId) => !race?.horses?.[horseId];
 
 // Renders horse name or shimmer placeholder while AI generates
@@ -181,7 +184,7 @@ function HorseName({ race, horseId, style={}, firstOnly=false }) {
       verticalAlign:"middle",...style}}/>;
   }
   const name = horseName(race, horseId);
-  return <span style={style}>{firstOnly ? name.split(" ")[0] : name}</span>;
+  return <span style={style}>{firstOnly ? name.split(" ").slice(0,2).join(" ") : name}</span>;
 }
 const horseCoat     = (race, horseId) => race?.coats?.[horseId]?.filter ?? "sepia(1) saturate(1.5) hue-rotate(330deg) brightness(0.65)";
 const horseCoatName = (race, horseId) => race?.coats?.[horseId]?.name ?? getCoatName(horseCoatIndex(race, horseId));
@@ -1670,7 +1673,7 @@ function ProfilePanel({ user, schedule, auctionSchedule, now, onClose, onGoToRac
                   <span style={{color:"#c4cbb7",fontSize:10}}>{new Date(h.time).toLocaleString()}</span>
                 </div>
                 <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
-                  <span style={{color:horse.color,fontWeight:700,fontSize:13}}>🐴 {h.horseName||horse.name}</span>
+                  <span style={{color:horse.color,fontWeight:700,fontSize:13}}>🐴 {horseLabel(h.horseId,h.horseName||horse.name)}</span>
                   <span style={{color:"#c4cbb7",fontSize:12}}>Bet: <span style={{color:"#e4c48b"}}>${h.amount}</span></span>
                   {h.won?<span style={{color:"#97bd88",fontWeight:700,fontSize:13}}>✓ +${fmt2(h.payout)}</span>:<span style={{color:"#d48d80",fontSize:13}}>✗ Lost</span>}
                 </div>
@@ -1783,7 +1786,7 @@ function PrivateInviteScreen({code,token}){
   return <div className="track-app track-invite-app"><style>{GS}</style>
     <header className="track-invite-header"><TrackWordmark/>{identity&&!identity.isGuest?<a href={isolatedQA?'/?qa=1':'/'}>My account</a>:<button onClick={()=>setShowAuth(true)}>Sign in / create account</button>}</header>
     {error&&<div className="track-invite-error" role="alert">{error} <button onClick={()=>finishWinner!==null?finish(finishWinner):setRefresh(value=>value+1)}>Retry</button></div>}
-    {screen==='race'&&synthetic?<RaceScreen race={synthetic} user={null} bets={room?.members?.[room.viewerName]?.bets||{}} onRaceEnd={finish}/>:
+    {screen==='race'&&synthetic?<RaceScreen race={synthetic} user={null} bets={room?.members?.[room.viewerName]?.bets||{}} auctionOwners={room?.auction?.owners} onRaceEnd={finish}/>:
       screen==='result'&&synthetic&&user?<PrivatePayoutScreen race={synthetic} winner={selected.winner} user={user} onLobby={()=>setScreen('room')} backLabel="BACK TO PRIVATE RACE"/>:
       <main className="track-invite-main">
         <p className="track-kicker">Private race invitation</p><h1>{preview?.name||'Join your family at The Track'}</h1>
@@ -1814,6 +1817,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   const [showRedeemed,setShowRedeemed]=useState(false);
   const [raceName, setRaceName]= useState("");
   const [raceType, setRaceType]= useState("standard");
+  const [entryMode,setEntryMode]=useState("bets");
   const [selCond,  setSelCond]  = useState("sunny");
   const [flash,    setFlash]  = useState(null);
   const [refresh,  setRefresh]= useState(0);
@@ -1853,7 +1857,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
     const condition = raceType==="magic_dice" ? "sunny" : selCond;
     const race={
       code:newCode, name:raceName.trim(), hostUsername:user.username,
-      raceType, horses, coats, condition, seed:privateSeed(newCode), engineVersion:ENGINE_VERSION, created:Date.now(),
+      raceType, entryMode, horses, coats, condition, seed:privateSeed(newCode), engineVersion:ENGINE_VERSION, created:Date.now(),
       started:false, startedAt:null, finished:false, winner:null,
       members:{ [user.username]:{ bets:{}, confirmed:false, joinedAt:Date.now() } }
     };
@@ -1955,6 +1959,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
                 onFocus={e=>e.target.style.borderColor="#adbba2"} onBlur={e=>e.target.style.borderColor="#adbba233"}/>
             </div>
             <div style={{marginBottom:20}}>
+              <label className="track-private-style-label">ENTRY STYLE<select aria-label="Private race entry style" value={entryMode} onChange={e=>setEntryMode(e.target.value)}><option value="bets">Regular betting</option><option value="auction">Horse auction + betting</option></select></label>
               <label style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>RACE TYPE</label>
               <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:8}}>
                 {Object.entries(RACE_TYPES).map(([k,rt])=>(
@@ -1979,7 +1984,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
             <div style={{padding:"12px 16px",background:"rgba(173,187,162,0.06)",border:"1px solid #adbba222",borderRadius:10,marginBottom:20,fontSize:12,color:"#c4cbb7",lineHeight:1.7}}>
               <div>• You become the <span style={{color:"#adbba2",fontWeight:700}}>race admin</span> — only you can start the race</div>
               <div>• Share the generated <span style={{color:"#e4c48b",fontWeight:700}}>6-character code</span> with players</div>
-              <div>• Everyone places bets, then you hit Start when ready</div>
+              <div>• {entryMode==='auction'?'Open six timed horse lots, let everyone place their bets, then start when ready':'Everyone places bets, then you hit Start when ready'}</div>
             </div>
             <button onClick={createRace} style={{width:"100%",padding:"14px",borderRadius:12,border:"none",cursor:"pointer",background:"linear-gradient(135deg,#adbba2,#405c48)",color:"#fff",fontFamily:"var(--track-label)",fontWeight:700,fontSize:14,letterSpacing:2,boxShadow:"none"}}>
               🔒 CREATE PRIVATE RACE
@@ -2125,7 +2130,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
                   <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:`${h.color}0d`,border:`1px solid ${h.color}44`,borderRadius:10}}>
                     <div style={{width:30,height:30,borderRadius:"50%",background:`${h.color}18`,border:`2px solid ${h.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
                     <div style={{flex:1}}>
-                      <div style={{color:h.color,fontWeight:700,fontSize:13}}>{rank} {name}</div>
+                      <div style={{color:h.color,fontWeight:700,fontSize:13}}>{rank} {horseLabel(h.id,name)}</div>
                       {isHost&&<div style={{color:"#c4cbb7",fontSize:10,marginTop:1}}>{fmt2(totalOnHorse)} credits bet total</div>}
                     </div>
                     <div style={{textAlign:"right"}}>
@@ -2180,6 +2185,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
 
       {/* Members */}
       {isHost&&!race.finished&&<PrivateInviteShare race={race} user={user} onUpdate={onUpdate}/>}
+      {race.entryMode==='auction'&&!race.started&&<PrivateAuction race={race} onAction={async(action,payload)=>{const {race:next}=await raceStore.privateRace(user,race.code,action,payload);savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(next);}}/>}
       <div style={{marginBottom:12}}>
         <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:6}}>{totalMembers} MEMBER{totalMembers!==1?"S":""} · {confirmedCount} CONFIRMED</div>
         <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
@@ -2201,7 +2207,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
           {HORSES.map((h,i)=>(
             <div key={h.id} style={{padding:"3px 10px",borderRadius:20,background:`${h.color}0d`,border:`1px solid ${h.color}33`,display:"flex",alignItems:"center",gap:4}}>
               <span style={{fontSize:10,filter:horseCoat(race,i)}}>🐴</span>
-              <span style={{color:h.color,fontSize:11,fontWeight:600}}>{race.horses?.[i]||h.name}</span>
+              <span style={{color:h.color,fontSize:11,fontWeight:600}}>{horseLabel(i,race.horses?.[i]||h.name)}</span>
             </div>
           ))}
         </div>
@@ -2219,7 +2225,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
             return (
               <div key={h.id} style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",marginBottom:4,background:`${h.color}0a`,border:`1px solid ${h.color}22`,borderRadius:8}}>
                 <div style={{width:8,height:8,borderRadius:"50%",background:h.color,flexShrink:0}}/>
-                <span style={{flex:1,color:h.color,fontWeight:700,fontSize:12}}>{rank} {name}</span>
+                <span style={{flex:1,color:h.color,fontWeight:700,fontSize:12}}>{rank} {horseLabel(h.id,name)}</span>
                 <span style={{color:"#c4cbb7",fontSize:11,marginRight:8}}>{fmt2(totalOnHorse)} credits</span>
                 <span style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:14,fontWeight:900}}>{odds?`${odds.toFixed(2)}x`:"—"}</span>
               </div>
@@ -2246,7 +2252,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
                 </div>
               )}
               {isHost&&!race.started&&(
-                <button onClick={startRace} style={{padding:"10px 18px",borderRadius:9,border:"none",background:"linear-gradient(135deg,#d48d80,#b77d58)",color:"#fff",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:12,boxShadow:"none"}}>
+                <button onClick={startRace} disabled={race.entryMode==='auction'&&race.auction?.phase!=='complete'} title={race.entryMode==='auction'&&race.auction?.phase!=='complete'?'Complete the auction first':undefined} style={{padding:"10px 18px",borderRadius:9,border:"none",background:"linear-gradient(135deg,#d48d80,#b77d58)",color:"#fff",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:12,boxShadow:"none"}}>
                   🏁 START RACE
                 </button>
               )}
@@ -2261,9 +2267,9 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
                 return (
                   <div key={h.id} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
                     <div style={{width:8,height:8,borderRadius:"50%",background:h.color,flexShrink:0}}/>
-                    <span style={{flex:1,color:h.color,fontWeight:600,fontSize:13}}>{name}</span>
+                    <span style={{flex:1,color:h.color,fontWeight:600,fontSize:13}}>{horseLabel(h.id,name)}</span>
                     <div style={{position:"relative"}}>
-                      <input aria-label={`${name} play-money credits`} type="number" min="0" step="0.01" placeholder="0" value={val} onChange={e=>saveBet(h.id,e.target.value)}
+                      <input aria-label={`${horseLabel(h.id,name)} play-money credits`} type="number" min="0" step="0.01" placeholder="0" value={val} onChange={e=>saveBet(h.id,e.target.value)}
                         style={{width:80,padding:"6px",background:"rgba(255,255,255,0.07)",border:"1px solid #ffffff18",borderRadius:6,color:"#fff",fontSize:16,outline:"none"}}/>
                     </div>
                   </div>
@@ -2820,7 +2826,7 @@ function MyBetsPanel({ username, uid, schedule, auctionSchedule, now, onClose, o
                   const h=HORSES[b.horseId]||HORSES[0];
                   return (
                     <div key={bi} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 8px",background:"rgba(255,255,255,0.02)",borderRadius:6,border:`1px solid ${h.color}22`}}>
-                      <span style={{color:h.color,fontSize:11,fontWeight:700,flex:1}}>{b.horseName||h.name}</span>
+                      <span style={{color:h.color,fontSize:11,fontWeight:700,flex:1}}>{horseLabel(b.horseId,b.horseName||h.name)}</span>
                       <span style={{color:"#c4cbb7",fontSize:11}}>Bet ${fmt2(b.amount)}</span>
                       {b.odds&&<span style={{color:"#c4cbb7",fontSize:10}}>{b.odds}x</span>}
                       {b.won
@@ -3388,20 +3394,20 @@ function DiceDisplay({ diceResult, rolling, raceType, race, mudDie=null, fogDie=
             const mudHorseCol = HORSES[mudHorseIdx].color;
             borderCol   = mudHorseCol;
             bgColor     = `${mudHorseCol}18`;
-            label       = <span style={{color:mudHorseCol,fontSize:10,fontWeight:700,letterSpacing:1}}>🟫 {horseName(race,mudHorseIdx).split(" ")[0]} — MUD SKIP</span>;
+            label       = <span style={{color:mudHorseCol,fontSize:10,fontWeight:700,letterSpacing:1}}>🟫 {horseName(race,mudHorseIdx).split(" ").slice(0,2).join(" ")} — MUD SKIP</span>;
             dieOverride = <span style={{fontSize:28,animation:"mudSplat 0.5s ease-out"}}>🟫</span>;
           } else if(isFogDie) {
             const fogHorseIdx = Math.min(dv-1, 5);
             const fogHorseCol = HORSES[fogHorseIdx].color;
             borderCol   = fogHorseCol;
             bgColor     = `${fogHorseCol}18`;
-            label       = <span style={{color:fogHorseCol,fontSize:10,fontWeight:700,letterSpacing:1}}>☁️ {horseName(race,fogHorseIdx).split(" ")[0]} — BACK</span>;
+            label       = <span style={{color:fogHorseCol,fontSize:10,fontWeight:700,letterSpacing:1}}>☁️ {horseName(race,fogHorseIdx).split(" ").slice(0,2).join(" ")} — BACK</span>;
             dieOverride = <span style={{fontSize:28,animation:"fogDrift 0.8s ease-in-out"}}>☁️</span>;
           } else if(isMagic) {
             if(di===0) {
               borderCol = magicHorseColor;
               bgColor   = `${magicHorseColor}18`;
-              label     = <span style={{color:magicHorseColor,fontSize:11,fontWeight:700}}><span style={{filter:horseCoat(race,magicHorseIdx)}}>🐴</span> {horseName(race,magicHorseIdx).split(" ")[0]}</span>;
+              label     = <span style={{color:magicHorseColor,fontSize:11,fontWeight:700}}><span style={{filter:horseCoat(race,magicHorseIdx)}}>🐴</span> {horseName(race,magicHorseIdx).split(" ").slice(0,2).join(" ")}</span>;
             } else {
               borderCol = "#e5b678";
               bgColor   = "rgba(229,182,120,0.08)";
@@ -3415,7 +3421,7 @@ function DiceDisplay({ diceResult, rolling, raceType, race, mudDie=null, fogDie=
             bgColor   = isWild ? "rgba(151,189,136,0.1)" : "rgba(255,255,255,0.06)";
             label     = isWild
               ? <span style={{color:"#97bd88",fontSize:10,letterSpacing:1,fontWeight:700}}>✨ WILD</span>
-              : <span style={{color:horseColor,fontSize:11,fontWeight:700}}>{horseName(race,horseIdx).split(" ")[0]}</span>;
+              : <span style={{color:horseColor,fontSize:11,fontWeight:700}}>{horseName(race,horseIdx).split(" ").slice(0,2).join(" ")}</span>;
           }
           return (
             <div key={di} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:6}}>
@@ -3439,7 +3445,7 @@ function DiceDisplay({ diceResult, rolling, raceType, race, mudDie=null, fogDie=
       <div style={{display:"flex",justifyContent:"center",gap:10,flexWrap:"wrap",marginBottom:8}}>
         {moves.map((m,i)=>(
           <div key={i} style={{display:"flex",alignItems:"center",gap:6,padding:"5px 12px",background:`${HORSES[m.horse].color}14`,border:`1px solid ${HORSES[m.horse].color}44`,borderRadius:20}}>
-            <span style={{color:HORSES[m.horse].color,fontWeight:700,fontSize:13}}>{horseName(race,m.horse).split(" ")[0]}</span>
+            <span style={{color:HORSES[m.horse].color,fontWeight:700,fontSize:13}}>{horseName(race,m.horse).split(" ").slice(0,2).join(" ")}</span>
             <span style={{color:"#c4cbb7",fontSize:12}}>+{m.steps}</span>
           </div>
         ))}
@@ -3510,21 +3516,21 @@ function DiceOverlay({ diceResult, rolling, raceType, race, mudDie, fogDie }) {
         {isMagic && dice.length>=2 && (
           <div style={{display:"flex",alignItems:"center",gap:6}}>
             <span style={{filter:horseCoat(race,magicHorseIdx),fontSize:14}}>🐴</span>
-            <span style={{color:HORSES[magicHorseIdx].color,fontWeight:700,fontSize:12}}>{horseName(race,magicHorseIdx).split(" ")[0]}</span>
+            <span style={{color:HORSES[magicHorseIdx].color,fontWeight:700,fontSize:12}}>{horseName(race,magicHorseIdx).split(" ").slice(0,2).join(" ")}</span>
             <span style={{color:"#e5b678",fontSize:11}}>+{dice[1]}</span>
           </div>
         )}
         {!isMagic && moves.filter(m=>m.steps>0).map((m,i)=>(
           <div key={i} style={{display:"flex",alignItems:"center",gap:6}}>
             <div style={{width:7,height:7,borderRadius:"50%",background:HORSES[m.horse].color,flexShrink:0}}/>
-            <span style={{color:HORSES[m.horse].color,fontWeight:700,fontSize:11}}>{horseName(race,m.horse).split(" ")[0]}</span>
+            <span style={{color:HORSES[m.horse].color,fontWeight:700,fontSize:11}}>{horseName(race,m.horse).split(" ").slice(0,2).join(" ")}</span>
             <span style={{color:"rgba(255,255,255,0.4)",fontSize:10}}>+{m.steps}</span>
           </div>
         ))}
         {moves.filter(m=>m.fog).map((m,i)=>(
           <div key={"fog"+i} style={{display:"flex",alignItems:"center",gap:6}}>
             <div style={{width:7,height:7,borderRadius:"50%",background:HORSES[m.horse].color,flexShrink:0}}/>
-            <span style={{color:HORSES[m.horse].color,fontWeight:700,fontSize:11}}>{horseName(race,m.horse).split(" ")[0]}</span>
+            <span style={{color:HORSES[m.horse].color,fontWeight:700,fontSize:11}}>{horseName(race,m.horse).split(" ").slice(0,2).join(" ")}</span>
             <span style={{color:HORSES[m.horse].color,fontSize:10,opacity:0.7}}>☁️ back</span>
           </div>
         ))}
@@ -4492,7 +4498,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
 
   const rt       = RACE_TYPES[pr.raceType]||RACE_TYPES.standard;
   const winnerH  = HORSES[winner];
-  const wName    = pr.horses?.[winner]||winnerH.name;
+  const wName    = horseLabel(winner,pr.horses?.[winner]||winnerH.name);
   const results  = pr.memberResults||{};
   const members  = Object.entries(results).sort((a,b)=>(b[1].payout||0)-(a[1].payout||0));
   const totalPool= pr.oddsView?.totalPool||0;
@@ -4513,6 +4519,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
         <div style={{marginTop:10,color:"#c4cbb7",fontSize:12}}>Total pool: <span style={{color:"#e4c48b",fontFamily:"var(--track-label)"}}>{fmt2(totalPool)} credits</span></div>
       </div>
 
+      {pr.entryMode==='auction'&&<p className="track-private-money-note">Auction pool: {fmt2(pr.auction?.pot||0)} credits · Betting pool: {fmt2(totalPool)} credits</p>}
       {/* My result */}
       <div style={{width:"100%",maxWidth:480,marginBottom:20,padding:"18px",borderRadius:14,textAlign:"center",
         background:myResult.payout>0?"rgba(151,189,136,0.07)":"rgba(212,141,128,0.07)",
@@ -4536,6 +4543,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
         <PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/>
       </div>
 
+      {pr.entryMode==='auction'&&<div className="track-private-result-ownership"><h3>Horse owners</h3>{Object.entries(pr.auction?.owners||{}).map(([id,owner])=><p key={id}><strong>{horseLabel(id,pr.horses?.[id])}</strong> · {owner?owner.username:'No owner'}</p>)}</div>}
       {/* Full member breakdown */}
       <div style={{width:"100%",maxWidth:480,marginBottom:24}}>
         <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:10}}>{pr.isHost?'ALL PLAYERS':'YOUR RESULT'}</div>
@@ -4552,8 +4560,9 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
                 <div style={{color:isMe?"#e5b678":"#fff",fontWeight:700,fontSize:13}}>{uname}{isMe?" (you)":""}{uname===pr.hostUsername?" ★":""}</div>
                 <div style={{color:"#c4cbb7",fontSize:11,marginTop:1}}>
                   Entered: <span style={{color:"#e4c48b"}}>{fmt2(mdata.pot||0)} credits</span>
+                  {pr.entryMode==='auction'&&<span> · Auction prize: {fmt2(mdata.ownerPayout||0)} · Betting prize: {fmt2(mdata.betPayout||0)} credits</span>}
                   {Object.entries(mdata.bets||{}).length>0&&(
-                    <span> · Backed: {Object.entries(mdata.bets||{}).map(([hid])=>pr.horses?.[parseInt(hid)]||HORSES[parseInt(hid)].name).join(", ")}</span>
+                    <span> · Backed: {Object.entries(mdata.bets||{}).map(([hid])=>horseLabel(hid,pr.horses?.[parseInt(hid)]||HORSES[parseInt(hid)].name)).join(", ")}</span>
                   )}
                 </div>
               </div>
@@ -4726,7 +4735,7 @@ function RaceReplayScreen({ race, onClose, clip='full' }) {
       if(!active)return;
       const result=rd||(Number.isFinite(race.seed)?simulateRaceWithHistory(race.type,race.condition||'sunny',race.seed,race.engineVersion):null);
       if(result?.rolls?.length){
-        replayControlRef.current={time:clip==='finish'?FIRST_ROLL+(result.rolls.length-1)*ROLL_INTERVAL/1000-.05:0,paused:false,speed:1,version:replayControlRef.current.version+1};
+        replayControlRef.current={time:clip==='finish'?raceTimeline(result,ROLL_INTERVAL).winningRollAt/1000-.05:0,paused:false,speed:1,version:replayControlRef.current.version+1};
         setRolls(result.rolls);setWinner(result.winner);setReplayVersion(result.engineVersion??race.engineVersion??1);
       }
       else setUnavailable(true);
@@ -4738,7 +4747,7 @@ function RaceReplayScreen({ race, onClose, clip='full' }) {
     const s = speed===1?2:1;
     setSpeed(s); speedRef.current=s;replayControlRef.current.speed=s;
   };
-  const watchWinningRoll=()=>{if(!rolls?.length)return;replayControlRef.current.time=FIRST_ROLL+(rolls.length-1)*ROLL_INTERVAL/1000-.05;replayControlRef.current.paused=false;replayControlRef.current.version++;setFinished(false);};
+  const watchWinningRoll=()=>{if(!rolls?.length)return;replayControlRef.current.time=raceTimeline({rolls,engineVersion:replayVersion},ROLL_INTERVAL).winningRollAt/1000-.05;replayControlRef.current.paused=false;replayControlRef.current.version++;setFinished(false);};
 
   const rt = RACE_TYPES[race.type]||RACE_TYPES.standard;
 
@@ -4830,7 +4839,7 @@ function HowItWorksPanel({ onClose }) {
           const odds = myBet > 0 ? (total/myBet).toFixed(2) : "—";
           return (
             <div key={h.id} style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
-              <span style={{color:h.color,fontSize:12,fontWeight:700,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{h.name}</span>
+              <span style={{color:h.color,fontSize:12,fontWeight:700,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{horseLabel(h.id,h.name)}</span>
               <div style={{display:"flex",alignItems:"center",gap:4}}>
                 <span style={{color:"#c4cbb7",fontSize:11}}>$</span>
                 <input type="number" min="0" value={myBet}
@@ -5305,7 +5314,7 @@ function App() {
     const myData = privateRace.members?.[privateRace.viewerName||user?.username] || {};
     const myBets  = myData.bets || {};
     const myPot   = myData.pot  || Object.values(myBets).reduce((s,v)=>s+(parseFloat(v)||0),0);
-    setAuctionOwners(null);setSelectedRace(syntheticRace);
+    setAuctionOwners(privateRace.auction?.owners||null);setSelectedRace(syntheticRace);
     setBets(myBets);
     setTotalPot(myPot);
     setActivePrivateRace(privateRace.code);

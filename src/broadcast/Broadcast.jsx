@@ -1,3 +1,6 @@
+import {horseLabel} from '../data/horse-label.mjs';
+import tieVoice from './voice-tie.json';
+import {startsTieRound} from '../../functions/race-timeline.mjs';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {buildPlayback,describeRoll,rootingHint,raceMoment,LAND,MOVE,MOVE_END,PIPS,SILKS,HURDLE_SPACE} from './playback.mjs';
 import voice from './voice.json';
@@ -14,7 +17,7 @@ import './race-layout.css';
 
 const readPreference=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const savePreference=(key,value)=>{try{localStorage.setItem(key,String(value));}catch{}};
-const commentary={...voice,...extraVoice};
+const commentary={...voice,...extraVoice,...tieVoice};
 const COMPACT_RACE='(orientation: landscape) and (max-height: 600px)';
 
 function DiceTray({frame,roll,magic,follow}){
@@ -32,10 +35,11 @@ export function RaceField({frame,names,follow,onFollow,flat=false}){
   return <div className={'tv-field'+(flat?' is-flat':'')}>
     <div className="tv-field-axis"><span>Follow a runner</span><span><i>{frame.tiebreak?'Tiebreak start':'Start'}</i><i>{frame.goal} spaces</i><b>{frame.roundTrip?'Home':'Finish'}</b></span><span>To finish</span></div>
     {names.map((name,id)=>{
+      if((frame.tiebreak||frame.tiePending)&&!frame.active.includes(id))return null;
       const eligible=frame.active.includes(id),left=Math.max(0,frame.goal-frame.exact[id]);
       const waiting=frame.waiting?.[id],jumping=frame.jumping?.[id]&&!frame.settled,matched=frame.matched?.[id]&&!frame.settled;
       return <button type="button" key={id} className={'tv-lane'+(follow===id?' is-followed':'')+(frame.moving[id]?' is-advancing':'')+(matched?' is-matched':'')+(waiting?' is-at-hurdle':'')+(!eligible?' is-out':'')}
-        aria-pressed={follow===id} aria-label={`Follow #${id+1} ${name}, ${eligible?left+' spaces to finish':'out of tiebreak'}${waiting?', at the hurdle, needs double '+(id+1)+'s':''}${frame.leaders.includes(id)?', leading':''}`}
+        aria-pressed={follow===id} aria-label={`Follow ${name}, ${eligible?left+' spaces to finish':'out of tiebreak'}${waiting?', at the hurdle, needs double '+(id+1)+'s':''}${frame.leaders.includes(id)?', leading':''}`}
         onClick={()=>onFollow(id)}>
         <span className="tv-runner"><b style={{'--silk':SILKS[id]}}>{id+1}</b><span title={name}>{name}</span></span>
         <span className="tv-lane-track" style={{'--spaces':frame.goal+1,'--wire':(frame.goal/(frame.goal+1)*100)+'%'}} aria-hidden="true">{frame.type==='hurdle'&&!frame.tiebreak&&<i className="tv-hurdle-marker" style={{left:((HURDLE_SPACE+.5)/(frame.goal+1)*100)+'%'}}/>}<i className="tv-token" style={{left:((Math.min(frame.goal,frame.progress[id])+.5)/(frame.goal+1)*100)+'%','--silk':SILKS[id]}}>{id+1}</i></span>
@@ -45,9 +49,10 @@ export function RaceField({frame,names,follow,onFollow,flat=false}){
   </div>;
 }
 
-export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,names,clock=Date.now,startTime=0,replay=false,
+export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,names:rawNames,clock=Date.now,startTime=0,replay=false,
   speedRef,onFinish=()=>{},effects={},owners,bets={},
   controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false}){
+  const names=rawNames.map((name,id)=>horseLabel(id,name));
   const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition),[history,interval,spaces,tieSpaces,race.type,race.condition]);
   const savedKey='track-follow-'+race.id;
   const backed=Object.keys(bets).map(Number).filter(id=>Number(bets[id])>0&&id>=0&&id<6);
@@ -103,7 +108,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       audio.current.context=ctx;
       audio.current.mix??=createRaceSoundscape(ctx);
       const session=audio.current;
-      session.promise??=Promise.all(['announcer','race-calls'].map(async file=>{const buffer=await loadAnnouncer(ctx,file);(session.buffers??={})[file]=buffer;})).catch(()=>{session.promise=undefined;});
+      session.promise??=Promise.all(['announcer','race-calls','tie-rolloff'].map(async file=>{const buffer=await loadAnnouncer(ctx,file);(session.buffers??={})[file]=buffer;})).catch(()=>{session.promise=undefined;});
     }catch{}
   }
   useEffect(()=>{
@@ -171,7 +176,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       const faceTick=frame.rolling?Math.floor(frame.into*15):-1;
       const dice=frame.rolling?Array.from({length:race.type==='triple_dice'?3:2},(_,i)=>(faceTick*(3+i*2)+frame.index+i*2)%6+1):frame.roll?.dice||frame.lastRoll?.dice||[0,0];
       const contextLost=container.current?.dataset.contextLost==='true';
-      const ui=[frame.countdown,frame.index,faceTick,frame.revealed,frame.exact.join(','),frame.progress.map(p=>p.toFixed(1)).join(','),frame.done,frame.shot,cueTag,frame.follow,contextLost,paused].join('|');
+      const ui=[frame.countdown,frame.index,faceTick,frame.revealed,frame.exact.join(','),frame.progress.map(p=>p.toFixed(1)).join(','),frame.tiePending,frame.rollOffIn,frame.done,frame.shot,cueTag,frame.follow,contextLost,paused].join('|');
       if(ui!==lastPaint){lastPaint=ui;setDisplay({...frame,dice,contextLost,paused});}
       if(timestamp>=nextDraw){
         try{view.current?.draw(frame);}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
@@ -188,11 +193,15 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   },[playback,replay,controlRef,speedRef,startTime,race.type]);
 
   const frame=display||playback?.sample(controlRef?.current?.time||0);
+  const activeNumbers=frame?.active.join(',');
+  useEffect(()=>{
+    if(frame&&(frame.tiePending||frame.tiebreak)&&!frame.active.includes(follow))choose(frame.active[0]);
+  },[activeNumbers,follow,frame?.tiePending,frame?.tiebreak]);
   const roll=frame?.roll||frame?.lastRoll;
   const rollIndex=frame?.roll?frame.index:frame?.lastIndex;
-  const previousRoll=rollIndex>0&&history?.rolls[rollIndex-1]?.phase===roll?.phase?history.rolls[rollIndex-1]:null;
+  const previousRoll=rollIndex>0&&history?.rolls[rollIndex-1]?.phase===roll?.phase&&!startsTieRound(history.rolls,rollIndex)?history.rolls[rollIndex-1]:null;
   const previous=previousRoll?.positions||[0,0,0,0,0,0];
-  const summary=describeRoll(roll,previous,race.type,previousRoll?.legDone);
+  const summary=frame?.tiePending?`${frame.tieSpaces} spaces. Only tied horses remain; each matching die moves its numbered horse one space.`:describeRoll(roll,previous,race.type,previousRoll?.legDone);
   const magic=race.type==='magic_dice'&&!frame?.tiebreak;
   const leaders=frame?.leaders||[];
   const leadLabel=frame?.index<0?'All six at the gate':leaders.length===6?'All six tied':leaders.map(id=>'#'+(id+1)).join(' + ');
@@ -202,7 +211,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const moment=raceMoment(frame,follow,race.condition||'sunny');
   const stageLayout=compact||expanded;
   return <section ref={broadcastRef} className={'track-broadcast'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')+(compact?' is-compact-race':'')+(expanded?' is-expanded':'')+(runnersOpen?' has-runners-open':'')} aria-label="Race broadcast">
-    <header className="tv-heading"><div><p>{isPrivate?'Private play money · bank not used':exhibition?'Exhibition replay':replay?'Replay':frame?.tiebreak?'Tiebreak':'Live at The Track'} · {frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</p><h1>{race.name}</h1></div>
+    <header className="tv-heading"><div><p>{isPrivate?'Private play money · bank not used':exhibition?'Exhibition replay':replay?'Replay':'Live at The Track'} · {frame?.tiebreak?`${frame.tieSpaces}-space roll-off · Matching numbers only`:<>{frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</>}</p><h1>{race.name}</h1></div>
       <div className="tv-tools"><select aria-label="Race view" value={viewMode} onChange={e=>{setViewMode(e.target.value);savePreference('track-view',e.target.value);}}><option value="trackside">Trackside 3D</option><option value="steady">Steady 3D</option><option value="board">Board view</option></select>
         <AudioControls compact={stageLayout}/>
         {stageLayout&&!flat&&<button ref={runnersButton} className="tv-runners-toggle" type="button" aria-expanded={runnersOpen} aria-controls={runnersId} onClick={()=>setRunnersOpen(open=>!open)}>Runners</button>}
@@ -222,14 +231,14 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       {frame&&flat&&<div className="tv-board-scene"><span>{viewStatus==='loading'&&viewMode!=='board'?'Preparing trackside view':'The course'} · {frame.goal} fixed spaces</span><RaceField {...{frame,names,follow}} onFollow={choose} flat/></div>}
       {!flat&&<div className="tv-shot-label">{frame?.tiebreak?`${frame.tieSpaces}-space tiebreak`:frame?.shot==='wire'?'At the wire':frame?.shot==='contest'?'The lead changes':frame?.shot==='gate'?'At the gate':'Trackside'}</div>}
       {!flat&&!frame?.countdown&&!frame?.done&&!frame?.tiePending&&<div key={frame?.index+':'+moment.kind} className={'tv-moment is-'+moment.kind} style={{'--moment-silk':SILKS[moment.horse]||'#e4c48b'}}><span>{moment.detail}</span><strong>{moment.title}</strong></div>}
-      {(!flat||stageLayout)&&frame?.tiePending&&<div className="tv-announcement">Tied at the wire <b>{frame.tieActive.map(i=>'#'+(i+1)).join(' + ')}</b><span>{frame.tieSpaces}-space tiebreak next</span></div>}
+      {frame?.tiePending&&<div className="tv-announcement" role="status">We have a tie!<b>{frame.tieActive.map(i=>names[i]).join(' + ')}</b><span>{frame.tieSpaces}-space roll-off · Only matching numbers move</span><span>Dice resume in {frame.rollOffIn}s</span></div>}
       {(!flat||stageLayout)&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}
       {stageLayout&&<div className="tv-compact-status"><span><b style={{'--silk':SILKS[follow]}}>{follow+1}</b><strong title={names[follow]}>{names[follow]}</strong><em>{frame?.done&&frame.winner===follow?'Winner':followLeft+' left'}</em></span><span>{frame?.done?'Winner':leaders.length>1?'Leaders':'Leader'} <strong>{frame?.done?'#'+(frame.winner+1):leadLabel}</strong></span></div>}
     </div>
     <div id={runnersId} className="tv-sidebar" onKeyDown={event=>{if(event.key==='Escape'&&runnersOpen){event.stopPropagation();closeRunners();}}}>
     {stageLayout&&<div className="tv-runners-heading"><strong>Follow a runner</strong><button ref={runnersClose} type="button" onClick={closeRunners} aria-label="Close runners">✕</button></div>}
     <div className="tv-roll-panel"><DiceTray {...{frame,roll,magic,follow}}/>
-      <div className="tv-roll-copy" aria-live="polite"><p className="tv-call">{frame?.cue?.text||(frame?.rolling?'Here come the dice…':!history?'Loading the race…':frame?.done?names[frame.winner]+' wins.':roll?'The dice have landed.':'Pick your horse. Watch for its number.')}</p><p className="tv-effect">{frame?.rolling&&roll?'Last roll: ':''}{summary}</p></div></div>
+      <div className="tv-roll-copy" aria-live="polite"><p className="tv-call">{frame?.cue?.text||(frame?.tiePending?'We have a tie! A separate roll-off.':frame?.rolling?'Here come the dice…':!history?'Loading the race…':frame?.done?names[frame.winner]+' wins.':roll?'The dice have landed.':'Pick your horse. Watch for its number.')}</p><p className="tv-effect">{frame?.rolling&&roll?'Last roll: ':''}{summary}</p></div></div>
     {frame&&!flat&&<RaceField {...{frame,names,follow}} onFollow={id=>{choose(id);if(stageLayout)closeRunners();}}/>}
     {flat&&!stageLayout&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}
     {frame?.historicalResult&&<p className="tv-history-note">Archived race: positions are shown as recorded. The official result is unchanged.</p>}

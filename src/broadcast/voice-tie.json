@@ -1,0 +1,8 @@
+{
+  "rollOffIntro": {
+    "file": "tie-rolloff",
+    "text": "We have a tie! Only the tied horses remain. A separate, three-space roll-off! Each matching die moves its numbered horse one space. Let's settle it!",
+    "offset": 0,
+    "duration": 10.48
+  }
+}

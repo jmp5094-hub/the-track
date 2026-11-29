@@ -15,6 +15,7 @@
     "test:privacy": "node --test tests/privacy.emulator.mjs",
     "test:redemption": "node --test tests/redemption.emulator.mjs",
     "test:invites": "node --test tests/invites.emulator.mjs",
+    "test:private-auction": "node --test tests/auction.emulator.mjs",
     "test:finance": "node --test --test-concurrency=1 tests/finance.emulator.mjs tests/scheduler.emulator.mjs",
     "test:emulators": "firebase emulators:exec --only auth,firestore,functions --project demo-track --config firebase.test.json \"npm run test:finance\""
   },

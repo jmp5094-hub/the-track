@@ -1,3 +1,4 @@
+import {raceTimeline} from './race-timeline.mjs';
 export const ODDS_SECONDS = 20;
 
 // Missing metadata belongs to a race published before the shorter countdown.
@@ -25,7 +26,7 @@ export async function publishAuctionTiming(db, races, now) {
   results.forEach((doc, i) => {
     if (!doc.exists) return;
     const result = doc.data();
-    if (Array.isArray(result.rolls)) batch.update(doc.ref, {visualFinishAt: raceStartAt(changed[i]) + 1300 + result.rolls.length * 3500});
+    if (Array.isArray(result.rolls)) batch.update(doc.ref, {visualFinishAt: raceStartAt(changed[i]) + raceTimeline(result).duration});
   });
   batch.set(db.doc('global/auctionSchedule'), {races: next, generatedAt: now});
   await batch.commit();

@@ -1,3 +1,4 @@
+import {raceTimeline} from '../functions/race-timeline.mjs';
 import {createRequire} from 'node:module';
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {initializeApp,deleteApp} from 'firebase/app';
@@ -7,7 +8,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRaceStore} from '../src/data/race-store.mjs';
 import {createRaceStore as createServerStore} from '../functions/race-store.mjs';
-import {simulateV2,simulateV3,RACE_FORMATS,validConditions,privateSeed} from '../functions/race-rules.mjs';
+import {simulateV2,simulateV4,RACE_FORMATS,validConditions,privateSeed} from '../functions/race-rules.mjs';
 
 test('isolated Firestore: bank, competing bids, ticket edits, every private format and idempotent payouts',async t=>{
   process.env.FIRESTORE_EMULATOR_HOST='127.0.0.1:8080';
@@ -91,15 +92,15 @@ test('isolated Firestore: bank, competing bids, ticket edits, every private form
         await reset();await put('users',alice.uid,{username:alice.username,balance:0});await put('users',bob.uid,{username:bob.username,balance:7});
         const code=prefix+'-'+type+'-'+condition;
         const previous=await Promise.all([alice,bob].flatMap(u=>['users','bank','bets','history'].map(async c=>[c,u.uid,await get(c,u.uid)])));
-        const result=simulateV3(type,condition,privateSeed(code));
+        const result=simulateV4(type,condition,privateSeed(code));
         await store.privateRace(alice,code,'create',{code,name:'Private QA',hostUsername:alice.username,raceType:type,condition,started:false,finished:false});
         await store.privateRace(bob,code,'join');await store.privateRace(alice,code,'confirm',{[result.winner]:10});await store.privateRace(bob,code,'confirm',{[result.winner]:30});
         assert.equal((await get('users',alice.uid)).balance,0);
         await assert.rejects(()=>store.privateRace(bob,code,'start'),/host/);
-        const {race}=await store.privateRace(alice,code,'start');assert.equal(race.countdownSeconds,20);assert.equal(race.engineVersion,3);assert.equal(race.condition,condition);assert.equal(race.seed,privateSeed(code));
+        const {race}=await store.privateRace(alice,code,'start');assert.equal(race.countdownSeconds,20);assert.equal(race.engineVersion,4);assert.equal(race.condition,condition);assert.equal(race.seed,privateSeed(code));
         await assert.rejects(()=>store.privateRace(bob,code,'confirm',{0:5}),/closed/);
         await assert.rejects(()=>store.privateRace(alice,code,'settle'),/running/);
-        now=race.startedAt+20000+1300+result.rolls.length*3500-1;
+        now=race.startedAt+20000+raceTimeline(result).duration-1;
         await assert.rejects(()=>store.privateRace(alice,code,'settle'),/running/);
         now++;
         await Promise.all([store.privateRace(alice,code,'settle'),store.privateRace(bob,code,'settle')]);await store.privateRace(alice,code,'settle');

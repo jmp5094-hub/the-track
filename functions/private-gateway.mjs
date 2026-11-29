@@ -38,11 +38,11 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
     },
     async act(request) {
       const uid=requireUid(request),{code,action}=request.data||{};
-      if(typeof code!=='string'||!/^[A-Z2-9]{6}$/.test(code)||!['create','join','invite','lockJoins','confirm','start','settle','redeem'].includes(action))fail('invalid-argument','Invalid private race request');
+      if(typeof code!=='string'||!/^[A-Z2-9]{6}$/.test(code)||!['create','join','invite','lockJoins','openAuction','auctionBid','confirm','start','settle','redeem'].includes(action))fail('invalid-argument','Invalid private race request');
       const isGuest=isGuestRequest(request);
       let username;
       if(isGuest){
-        if(!['confirm','settle','redeem'].includes(action))fail('permission-denied','Guests can only play races they joined through an invite');
+        if(!['auctionBid','confirm','settle','redeem'].includes(action))fail('permission-denied','Guests can only play races they joined through an invite');
         const snapshot=await db.doc('global/privateRaces').get(),room=snapshot.data()?.races?.[code];
         username=room&&privateMemberName(room,uid);if(!username)fail('permission-denied','Private race access denied');
       }else{
@@ -52,7 +52,8 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
       let payload=request.data?.payload||{};
       if(action==='create') {
         if(typeof payload.name!=='string'||!payload.name.trim()||payload.name.length>120||!Object.hasOwn(RACE_FORMATS,payload.raceType)||!validConditions(payload.raceType).includes(payload.condition))fail('invalid-argument','Invalid private race details');
-        payload={code,name:payload.name.trim(),raceType:payload.raceType,condition:payload.condition,inviteToken:randomBytes(24).toString('base64url'),created:clock(),started:false,startedAt:null,finished:false,winner:null,
+        if(payload.entryMode!==undefined&&!['bets','auction'].includes(payload.entryMode))fail('invalid-argument','Invalid private entry style');
+        payload={code,name:payload.name.trim(),raceType:payload.raceType,condition:payload.condition,entryMode:payload.entryMode==='auction'?'auction':'bets',inviteToken:randomBytes(24).toString('base64url'),created:clock(),started:false,startedAt:null,finished:false,winner:null,
           horses:Array.isArray(payload.horses)?payload.horses.slice(0,6).map(name=>String(name).slice(0,80)):[],
           coats:Array.isArray(payload.coats)?payload.coats.slice(0,6).map(coat=>({name:String(coat?.name||'').slice(0,80),filter:String(coat?.filter||'').slice(0,120)})):[]};
       }

@@ -1,7 +1,8 @@
 // Versioned race rules shared by scheduled races, private races and the browser.
 // Existing races keep their recorded history/version. Version 3 earns a final space beyond the wire.
-export const ENGINE_VERSION = 3;
-export const courseRules = (version=2) => ({spaces:version>=3?13:12,tieSpaces:version>=3?4:3,turnSpace:12,homeSpace:version>=3?-1:0,roundTripGoal:version>=3?25:24});
+// Version 4 uses three-space roll-offs and repeats them for simultaneous finishers.
+export const ENGINE_VERSION = 4;
+export const courseRules = (version=2) => ({spaces:version>=3?13:12,tieSpaces:version===3?4:3,turnSpace:12,homeSpace:version>=3?-1:0,roundTripGoal:version>=3?25:24});
 export const RACE_FORMATS = Object.freeze({standard:'Standard',down_back:'Down & Back',hurdle:'Hurdles',magic_dice:'Magic Dice',triple_dice:'Triple Dice'});
 export const validConditions = type => type === 'magic_dice' ? ['sunny'] : ['sunny','rain','fog'];
 export function makeSeededDie(seed) {
@@ -13,12 +14,13 @@ export function raceDistance(position,returning,type,phase='main') {
 }
 export function simulateV2(type,condition='sunny',seed=0) { return simulateVersion(type,condition,seed,2); }
 export function simulateV3(type,condition='sunny',seed=0) { return simulateVersion(type,condition,seed,3); }
+export function simulateV4(type,condition='sunny',seed=0) { return simulateVersion(type,condition,seed,4); }
 function simulateVersion(type,condition,seed,version) {
   const {spaces,tieSpaces,turnSpace,homeSpace}=courseRules(version);
   if(!RACE_FORMATS[type] || !validConditions(type).includes(condition)) throw new Error('Unsupported race format or condition');
   const die=makeSeededDie(seed),positions=Array(6).fill(0),legDone=Array(6).fill(false),rolls=[];
   const returning=['down_back','magic_dice'].includes(type);
-  let phase='main',active=[0,1,2,3,4,5];
+  let phase='main',active=[0,1,2,3,4,5],tieRound=0;
   for(let rc=0;rc<5000;rc++) {
     const dice=Array.from({length:type==='triple_dice'?3:2},die);
     let mudDieIdx=null,fogDieIdx=null,moves=[],isDoubles=dice.length===2&&dice[0]===dice[1];
@@ -49,13 +51,13 @@ function simulateVersion(type,condition,seed,version) {
     }
     // Evaluate once after all dice, so a fog reversal cannot produce a false winner.
     const finishers=active.filter(id=>phase==='tiebreak'?positions[id]>=tieSpaces:returning?legDone[id]&&positions[id]===homeSpace:positions[id]>=spaces);
-    rolls.push({dice,isDoubles,moves,mudDieIdx,fogDieIdx,positions:[...positions],legDone:[...legDone],phase,active:[...active],events});
-    if(finishers.length===1 || (phase==='tiebreak'&&finishers.length>0)) {
-      // Preserve the documented sudden-death tiebreak: first matching die wins a simultaneous finish.
+    rolls.push({dice,isDoubles,moves,mudDieIdx,fogDieIdx,positions:[...positions],legDone:[...legDone],phase,active:[...active],events,...(version>=4?{tieRound}:{} )});
+    if(finishers.length===1 || (version<4&&phase==='tiebreak'&&finishers.length>0)) {
+      // Earlier versions used the first crossing die to resolve a tied roll-off; preserve their results.
       const winner=phase==='tiebreak'?crossingOrder[0]:finishers[0];
       return {winner,rolls,engineVersion:version};
     }
-    if(finishers.length>1){phase='tiebreak';active=finishers;positions.fill(0);legDone.fill(false);}
+    if(finishers.length>1){phase='tiebreak';tieRound++;active=finishers;positions.fill(0);legDone.fill(false);}
   }
   throw new Error('Race did not finish within the roll limit');
 }

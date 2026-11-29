@@ -1,8 +1,9 @@
 import {rollStory} from './race-events.mjs';
+import {startsTieRound} from '../../functions/race-timeline.mjs';
 
 // Keep the simple dice calls. Vary their words/delivery and add truthful race colour.
 // Selection is deterministic for a recording, with no use of its eventual winner.
-export function planCommentary({rolls,positions,cycle,goalAt,tieStart,tieActive,type,voice,timing}) {
+export function planCommentary({rolls,positions,cycle,starts,extendedTies,goalAt,tieStart,tieActive,type,voice,timing}) {
   const {FIRST_ROLL,GO,VOICE,MOVE_END}=timing,all=[0,1,2,3,4,5],gate=all.map(()=>0);
   const cues=[],stories=[],used=new Map(),counts=new Map(),lastDice=new Map();
   const salt=rolls[0].dice.reduce((n,d)=>n*7+d,0);
@@ -17,9 +18,10 @@ export function planCommentary({rolls,positions,cycle,goalAt,tieStart,tieActive,
   const open=choose(salt%2?['openAlt','open']:['open','openAlt'],GO+.04,'open',FIRST_ROLL+MOVE_END-.1);
   if(open)cues.push(open);
   rolls.forEach((roll,index)=>{
-    const start=FIRST_ROLL+index*cycle,tiebreak=tieStart>0&&index>=tieStart;
-    const previous=index===0||index===tieStart?gate:positions[index-1],active=tiebreak?tieActive:all;
-    const story=rollStory({roll,previous,current:positions[index],active,goal:goalAt(index),type,tiebreak,first:index===0||index===tieStart,tiePending:index===tieStart-1,done:index===rolls.length-1});
+    const start=starts?.[index]??FIRST_ROLL+index*cycle,tiebreak=tieStart>0&&index>=tieStart;
+    const newRound=startsTieRound(rolls,index),tiePending=index+1<rolls.length&&startsTieRound(rolls,index+1);
+    const previous=index===0||newRound?gate:positions[index-1],active=tiebreak?(roll.active||tieActive):all;
+    const story=rollStory({roll,previous,current:positions[index],active,goal:goalAt(index),type,tiebreak,first:index===0||newRound,tiePending,done:index===rolls.length-1});
     if(story.reaction==='ooh'){if(index-lastOoh<3)story.reaction=null;else lastOoh=index;}
     stories.push(story);
     // The dice say only their face values, so weather does not make these calls false.
@@ -34,7 +36,7 @@ export function planCommentary({rolls,positions,cycle,goalAt,tieStart,tieActive,
     if(primary)cues.push(primary);
     const beatTime=Math.max(start+MOVE_END,(primary?.time||0)+(primary?.duration||0)+.09,(previousCue?.time||0)+(previousCue?.duration||0)+.09),deadline=start+cycle+MOVE_END-.8;
     let cue=null,kind;
-    if(index===tieStart-1&&beatTime<start+cycle-.06){cue=choose(['tiebreakAlt','tiebreak'],beatTime,'tiebreak',deadline);}
+    if(tiePending&&beatTime<start+cycle-.06){cue=choose(extendedTies?['rollOffIntro']:['tiebreakAlt','tiebreak'],beatTime,'tiebreak',extendedTies?starts[index+1]-.1:deadline);}
     else if(story.left>0&&index<rolls.length-1&&beatTime<start+cycle-.06){
       const options=[];
       if(story.jumping)options.push(['jump',['jump','jumpAlt']]);

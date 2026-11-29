@@ -1,9 +1,10 @@
 import {privateStartAt} from './race-timing.mjs';
+import {privateAuctionView} from './private-auction.mjs';
 
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>value?.[key]!==undefined).map(key=>[key,value[key]]));
 const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','seed','engineVersion','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode','joinLocked'];
 const MEMBER_FIELDS=['bets','pot','confirmed','joinedAt'];
-const RESULT_FIELDS=['bets','pot','odds','winner','payout','won'];
+const RESULT_FIELDS=['bets','pot','odds','winner','payout','won','betPayout','ownerPayout','auctionSpent','ownedHorseId'];
 
 // Older rooms already recorded the creator's UID on their membership. Never
 // recover ownership from a mutable username or the client-writable user index.
@@ -15,6 +16,8 @@ export function privateRoomView(race,uid,now=Date.now()) {
   const isHost=privateHostUid(race)===uid,memberName=privateMemberName(race,uid);
   if(!isHost&&!memberName)return null;
   const view={...pick(race,ROOM_FIELDS),isHost,viewerName:memberName||race.hostUsername,members:{}};
+  view.entryMode=race.entryMode==='auction'?'auction':'bets';
+  if(view.entryMode==='auction')view.auction=privateAuctionView(race,uid,now);
   if(isHost&&race.inviteToken)view.inviteToken=race.inviteToken;
   for(const [name,member] of Object.entries(race.members||{})) {
     view.members[name]=isHost||member.uid===uid?pick(member,MEMBER_FIELDS):pick(member,['confirmed','joinedAt']);

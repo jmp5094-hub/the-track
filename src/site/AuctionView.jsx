@@ -1,9 +1,11 @@
+import {horseLabel} from '../data/horse-label.mjs';
 import {RunnerNumber,RaceEntryView} from './RaceViews';
 import {RunnerSilk} from './RunnerSilk';
 
 const money=value=>Number(value||0).toLocaleString('en-US',{style:'currency',currency:'USD'});
 
-export function AuctionView({race,names,typeLabel,conditionLabel,post,phase,auction,ticket,tab,onTab,onBack,username,intro}){
+export function AuctionView({race,names:rawNames,typeLabel,conditionLabel,post,phase,auction,ticket,tab,onTab,onBack,username,intro}){
+  const names=rawNames.map((name,id)=>horseLabel(id,name));
   const live=phase==='auction',reveal=phase==='reveal'||phase==='racing';
   const current=auction.currentHorseId;
   const bidValid=Number.isFinite(Number(auction.amount))&&Number(auction.amount)>=auction.minBid&&Number(auction.amount)<=ticket.cashBalance;

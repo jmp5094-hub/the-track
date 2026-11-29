@@ -1,7 +1,8 @@
+import {raceTimeline} from '../functions/race-timeline.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRaceStore} from '../functions/race-store.mjs';
-import {RACE_FORMATS,validConditions,privateSeed,simulateV3} from '../functions/race-rules.mjs';
+import {RACE_FORMATS,validConditions,privateSeed,simulateV4} from '../functions/race-rules.mjs';
 
 function setup(){
   let now=1000000;const writes=[];
@@ -22,7 +23,7 @@ const host={uid:'host',username:'host'},guest={uid:'guest',username:'guest'};
 for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type)){
   test(`private ${type}/${condition}: zero-bank entries, edits, results and redemption never touch financial records`,async()=>{
     const {store,records,writes,financial,setTime}=setup(),code='FUNDQA';
-    const outcome=simulateV3(type,condition,privateSeed(code));
+    const outcome=simulateV4(type,condition,privateSeed(code));
     await store.privateRace(host,code,'create',{name:'Free family game',raceType:type,condition,started:false,finished:false});
     await store.privateRace(guest,code,'join');
     await store.privateRace(host,code,'confirm',{[outcome.winner]:10});
@@ -32,7 +33,7 @@ for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditio
     const {race}=await store.privateRace(host,code,'start');
     assert.equal(race.fundingMode,'private-play-money');assert.equal(race.countdownSeconds,20);
     assert.equal(race.members.host.debited,false);
-    setTime(race.startedAt+20000+1300+outcome.rolls.length*3500);
+    setTime(race.startedAt+20000+raceTimeline(outcome).duration);
     const settled=await store.privateRace(host,code,'settle');
     assert.equal(settled.race.memberResults.host.payout,10);assert.equal(settled.race.memberResults.guest.payout,30);
     await store.privateRace(guest,code,'settle');

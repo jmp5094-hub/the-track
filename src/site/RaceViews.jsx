@@ -1,3 +1,4 @@
+import {horseLabel} from '../data/horse-label.mjs';
 import {SILKS} from '../broadcast/playback.mjs';
 import './site.css';
 
@@ -34,7 +35,8 @@ export function LobbyView({races,onEnterRace,demoHref='?demo=1',preview=false,au
   </main>;
 }
 
-export function RaceEntryView({race,names,typeLabel,description,post,canBet,confirmed,bets={},totalBet,pot,availableBalance,overBalance,countdown,openCountdown,onBack,onBet,onConfirm,preview=false,onWatch,embedded=false}){
+export function RaceEntryView({race,names:rawNames,typeLabel,description,post,canBet,confirmed,bets={},totalBet,pot,availableBalance,overBalance,countdown,openCountdown,onBack,onBet,onConfirm,preview=false,onWatch,embedded=false}){
+  const names=rawNames.map((name,id)=>horseLabel(id,name));
   const Container=embedded?'section':'main';
   return <Container className={embedded?'site-entry':'site-page site-entry'}>
     {!embedded&&<><button className="site-back" onClick={onBack}>← Race lobby</button>
@@ -60,7 +62,8 @@ export function RaceEntryView({race,names,typeLabel,description,post,canBet,conf
   </Container>;
 }
 
-export function RaceResultView({race,names,winner,bets={},odds={},userBalance,onReplay,onWatchWinningRoll,onLobby,preview=false}){
+export function RaceResultView({race,names:rawNames,winner,bets={},odds={},userBalance,onReplay,onWatchWinningRoll,onLobby,preview=false}){
+  const names=rawNames.map((name,id)=>horseLabel(id,name));
   const hasTicket=Object.values(bets).some(v=>Number(v)>0),stake=Number(bets[winner]||0),payout=stake>0&&odds[winner]?stake*odds[winner]:0;
   return <main className="site-page site-results">
     <p className="track-kicker">{preview?'Sample result':'Race complete'} · {race.name}</p>

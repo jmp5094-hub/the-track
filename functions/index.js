@@ -1,4 +1,5 @@
 const {simulateRaceWithHistory} = require('./race-engine.mjs');
+const {raceTimeline} = require('./race-timeline.mjs');
 const {ENGINE_VERSION} = require('./race-rules.mjs');
 const {ODDS_SECONDS,raceStartAt,publishAuctionTiming} = require('./race-timing.mjs');
 const { onSchedule } = require("firebase-functions/v2/scheduler");
@@ -449,7 +450,7 @@ exports.raceScheduler = onSchedule({ schedule:"every 1 minutes", memory:"512MiB"
     if(existingRollIds.has(race.id)) continue;
     console.log("Pre-computing rolls for", race.id, race.name);
     const { winner, rolls } = simulateRaceWithHistory(race.type, race.condition || "sunny", race.seed, race.engineVersion);
-    const visualFinishAt = raceStartAt(race) + 1300 + rolls.length * ROLL_INTERVAL;
+    const visualFinishAt = raceStartAt(race) + raceTimeline({rolls,engineVersion:race.engineVersion}).duration;
     writeOps.push(db.collection("raceRolls").doc(race.id).set({ winner, rolls, engineVersion:race.engineVersion||1, visualFinishAt, computedAt: now }));
   }
   if(writeOps.length > 0) {
@@ -568,7 +569,7 @@ exports.raceSchedulerHttp = onRequest({ memory:"512MiB" }, async (req, res) => {
   for(const race of upcoming) {
     if(existingIds.has(race.id)) continue;
     const { winner, rolls } = simulateRaceWithHistory(race.type, race.condition||"sunny", race.seed, race.engineVersion);
-    const visualFinishAt = raceStartAt(race) + 1300 + rolls.length * ROLL_INTERVAL;
+    const visualFinishAt = raceStartAt(race) + raceTimeline({rolls,engineVersion:race.engineVersion}).duration;
     writeOps2.push(db.collection("raceRolls").doc(race.id).set({ winner, rolls, engineVersion:race.engineVersion||1, visualFinishAt, computedAt: now }));
   }
   if(writeOps2.length > 0) await Promise.all(writeOps2);

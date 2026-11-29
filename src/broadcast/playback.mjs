@@ -1,5 +1,6 @@
 import {raceDistance,RACE_FORMATS,courseRules} from '../../functions/race-rules.mjs';
 import {planCommentary} from './commentary.mjs';
+import {raceTimeline,startsTieRound} from '../../functions/race-timeline.mjs';
 // Presentation consumes settled engine history. It never rolls dice or changes results.
 export const SILKS = ['#00f5ff','#ff2d55','#ffd700','#97bd88','#bf5fff','#ff8c00'];
 export const PIPS = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
@@ -53,21 +54,24 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
   const tieActive=tieStart>0?(rolls[tieStart].active||SEATS.filter(id=>positions[tieStart-1][id]>=mainGoal||rolls.slice(tieStart).some(r=>r.moves?.some(m=>m.horse===id)))):[];
   if(tieStart>0&&!tieActive.length)return null;
   const historicalResult=positions.at(-1)[winner]<goalAt(rolls.length-1)||rolls.some(r=>r.positions.some(p=>p<(roundTrip&&r.phase!=='tiebreak'?homeSpace:0)||p>(r.phase==='tiebreak'?tieSpaces:raceSpaces)));
-  const end=FIRST_ROLL+(rolls.length-1)*cycle+MOVE_END;
-  const {cues,stories}=planCommentary({rolls,positions,cycle,goalAt,tieStart,tieActive,type,voice,timing:{FIRST_ROLL,GO,VOICE,MOVE_END}});
+  const starts=raceTimeline(history,rollInterval).starts.map(ms=>ms/1000);
+  const end=starts.at(-1)+MOVE_END;
+  const {cues,stories}=planCommentary({rolls,positions,cycle,starts,extendedTies:history.engineVersion>=4,goalAt,tieStart,tieActive,type,voice,timing:{FIRST_ROLL,GO,VOICE,MOVE_END}});
   const lastCall=cues.at(-1);
   const winAt=Math.max(end+.15,(lastCall?.time||0)+(lastCall?.duration||0)+.09);
   const winKey=voice['winAlt'+(winner+1)]&&rolls[0].dice[0]%2?'winAlt'+(winner+1):'win'+(winner+1);
   const win=voice[winKey]?{...voice[winKey],key:winKey,time:winAt,kind:'winner'}:null;if(win)cues.push(win);
   function sample(seconds){
     const time=Math.max(0,seconds),done=time>=end;
-    const index=time<FIRST_ROLL?-1:Math.min(rolls.length-1,Math.floor((time-FIRST_ROLL)/cycle));
+    const index=starts.findLastIndex(start=>time>=start);
     const source=rolls[index];
     const tiebreak=tieStart>0&&index>=tieStart;
-    const active=tiebreak?tieActive:SEATS;
+    const into=time-(starts[index]??FIRST_ROLL-cycle);
+    const pendingRound=index>=0&&index+1<rolls.length&&startsTieRound(rolls,index+1)&&into>=MOVE_END-1e-8;
+    const roundActive=pendingRound?rolls[index+1].active||tieActive:source?.active||tieActive;
+    const active=history.engineVersion>=4&&pendingRound?roundActive:tiebreak?(source.active||tieActive):SEATS;
     const goal=goalAt(index);
-    const previous=index<=0||index===tieStart?GATE:positions[index-1];
-    const into=time-FIRST_ROLL-index*cycle;
+    const previous=index<=0||startsTieRound(rolls,index)?GATE:positions[index-1];
     const amount=source?clamp((into-MOVE)/(MOVE_END-MOVE)):0;
     const settled=Boolean(source&&into>=MOVE_END-1e-8);
     const target=positions[index]||previous;
@@ -95,18 +99,18 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
     const leadChange=revealed&&nextLeaders.length===1&&(prior.length>1||!prior.includes(nextLeaders[0]));
     const atWire=goal-Math.max(...active.map(id=>previous[id]))<=3||goal-Math.max(...active.map(id=>exact[id]))<=3;
     const shot=index<0?'gate':atWire?'wire':leadChange?'contest':'pack';
-    const tiePending=Boolean(tieStart>0&&index===tieStart-1&&settled);
+    const tiePending=Boolean(pendingRound);
     const lastIndex=settled?index:index-1;
     const lastRoll=lastIndex>=0?rolls[lastIndex]:null;
     const cue=cues.findLast(c=>c.time<=time&&time<c.time+c.duration);
     return {time,sceneTime:time,index,into,rolling:Boolean(source&&into<LAND),revealed,
       roll:revealed?source:null,lastRoll,lastIndex,previous,exact,progress,world,surge,moving,matched,waiting,
-      active,leaders,goal,tiebreak,tiePending,tieActive,shot,leadChange,settled,tieSpaces,reaction:settled?stories[index]?.reaction:null,
+      active,leaders,goal,tiebreak,tiePending,tieActive:roundActive,tieRound:source?.tieRound||0,rollOffIn:tiePending?Math.max(0,Math.ceil(starts[index+1]-time)):0,shot,leadChange,settled,tieSpaces,reaction:settled?stories[index]?.reaction:null,
       type,condition,roundTrip:homeFinish,directions,jumps,jumping:jumping.map(yes=>revealed&&yes),hurdleX:worldAt(HURDLE_SPACE,goal),physical,historicalResult,formatLabel:RACE_FORMATS[type],finishX:homeFinish?homeSpace*SPACE:TRACK_FINISH,startX:homeFinish?-SPACE/2:worldAt(0,goal),
       done,winner:done?winner:null,leaderX:Math.max(...active.map(id=>world[id])),
       launched:time>=GO,cue};
   }
-  return {sample,cues,end,endHold:Math.max(3.4,winAt-end+(win?.duration||0)+.6),cycle,winningRollAt:FIRST_ROLL+(rolls.length-1)*cycle};
+  return {sample,cues,end,endHold:Math.max(3.4,winAt-end+(win?.duration||0)+.6),cycle,starts,winningRollAt:starts.at(-1)};
 }
 export function describeRoll(roll,previous,type='standard',previousLegDone=[]){
   if(!roll)return type==='magic_dice'?'First die: horse. Second die: distance. Race out and back.':type==='triple_dice'?'Three dice move their matching horses.':'Every matching die moves its numbered horse one space.';

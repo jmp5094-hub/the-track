@@ -48,17 +48,22 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
   const homeCells=new T.Group();scene.add(homeCells);
   for(let i=0;i<=6;i++)block(homeCells,chalk,-6,.025,(i-3)*1.56,12,.025,.035);
   for(const x of [-12,-6])block(homeCells,chalk,x,.03,0,.12,.026,9.4);
-  const farMarkers=[];
+  const farMarkers=[],mainLabels=[];
   for(let step=0;step<=13;step++){
     block(scene,chalk,step*SPACE,.03,0,step>=9?.12:.07,.026,9.4);
     if(step>0&&step<13){
       const label=shape(scene,geo.plane,simple('#ffffff',{map:paint(String(step),'#3a352a','#f5e7c8',96,96),transparent:false}),step*SPACE-SPACE/2,.05,5.65,1.15,1.15,1);
       label.rotation.x=-Math.PI/2;
+      mainLabels.push(label);
     }
     if(step>=10&&step<13){
       farMarkers.push(shape(scene,geo.plane,simple('#ffffff',{map:paint((13-step)+' TO GO','#233c31','#ffe2a7',280,112),side:T.DoubleSide}),step*SPACE-SPACE/2,1.15,-6.25,2.35,.94,1));
     }
   }
+  const rolloffLabels=Array.from({length:5},(_,step)=>{
+    const label=shape(scene,geo.plane,simple('#ffffff',{map:paint(step?String(step):'START','#233c31','#ffe2a7',step?96:192,96)}),0,.05,5.65,step?1.15:2.3,1.15,1);
+    label.rotation.x=-Math.PI/2;label.visible=false;return label;
+  });
   for (const side of [-1,1]) {
     block(scene,floor,middle,-.155,side*14.8,length,.3,13.8);
     block(scene,side>0?brass:cream,middle,.8,side*7.17,length,.095,.105);
@@ -256,6 +261,8 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     homeCells.visible=Boolean(frame.roundTrip);
     turnSign.visible=Boolean(frame.roundTrip);
     farMarkers.forEach(marker=>{marker.visible=!frame.roundTrip;});
+    mainLabels.forEach(label=>{label.visible=!frame.tiebreak;});
+    rolloffLabels.forEach((label,step)=>{label.visible=frame.tiebreak&&step<=frame.goal;label.position.x=frame.startX+step*SPACE;});
     hurdleGroup.visible=frame.type==='hurdle'&&!frame.tiebreak;
     hurdleGroup.position.x=frame.hurdleX;
     hurdleReady.forEach((pad,id)=>{pad.visible=Boolean(frame.waiting?.[id]);});
