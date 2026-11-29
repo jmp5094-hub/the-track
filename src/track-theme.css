@@ -113,6 +113,27 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible {o
 .track-prize-ticket.is-redeemed .track-prize-ticket-heading span,.track-prize-success{color:#97bd88}
 .track-prize-error{color:#d48d80}
 .track-prize-payout{width:100%;max-width:480px}
+.track-invite-header{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:12px 20px;border-bottom:1px solid #e4c48b33;background:var(--track-surface)}
+.track-invite-header a,.track-invite-header button,.track-invite-return{background:none;border:0;color:#e4c48b;font:inherit;font-size:12px;cursor:pointer;text-decoration:none}
+.track-invite-main{width:min(100% - 32px,600px);margin:32px auto 64px}
+.track-invite-main h1{font:normal clamp(25px,5vw,36px)/1.15 var(--track-display);overflow-wrap:anywhere;margin:8px 0 12px}
+.track-invite-main>p{font-size:13px;line-height:1.6}
+.track-invite-join{display:grid;gap:12px;padding:24px;border:1px solid #e4c48b44;background:var(--track-surface);border-radius:16px;margin-top:24px}
+.track-invite-join input,.track-invite-share input{width:100%;min-width:0;padding:12px;border:1px solid #adbba244;border-radius:8px;background:#ffffff08;color:var(--track-ink);font-size:16px}
+.track-invite-join button{min-height:48px}.track-invite-join p,.track-invite-share p{font-size:12px;line-height:1.5;color:var(--track-muted);margin:4px 0}
+.track-invite-share{padding:14px;margin-bottom:16px;border:1px solid #e4c48b33;border-radius:10px;background:#e4c48b08}
+.track-invite-share strong{font-size:13px}.track-invite-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.track-invite-actions button{flex:1;min-height:44px}
+.track-invite-share input{font-size:12px}.track-invite-lock{display:block;background:none;border:0;color:#e4c48b;cursor:pointer;padding:12px 0 0;font:inherit;font-size:12px}
+.track-invite-access{padding:10px 12px;background:#e4c48b0a;border-radius:8px}.track-invite-error{margin:16px auto;padding:12px;max-width:600px;color:#d48d80}.track-invite-error button{margin-left:8px}
+.track-invite-return{padding:16px}.track-invite-header button{max-width:140px;min-height:40px;text-align:right}
+/* The invite header is in normal flow, so it needs no fixed-navigation spacer. */
+.track-app.track-invite-app:has(>.track-broadcast){padding-top:0}
+.track-app.track-invite-app>.track-broadcast:not(.is-expanded){padding-top:10px}
+.track-app.track-invite-app>.track-broadcast .tv-tools{padding-right:0}
+@media(min-width:640px) and (orientation:landscape) and (max-height:600px){
+  .track-invite-app:has(>.track-broadcast)>.track-invite-header{min-height:40px;padding:2px 12px}
+  .track-app.track-invite-app>.track-broadcast:not(.is-expanded){height:calc(100dvh - 44px);padding-top:4px}
+}
 @media(max-width:540px){
   .track-private-overlay{padding:12px}
   .track-private-panel{padding:20px 16px;max-height:calc(100dvh - 24px)}

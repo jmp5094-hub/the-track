@@ -1,7 +1,7 @@
 import {createRequire} from 'node:module';
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {initializeApp,deleteApp} from 'firebase/app';
-import {getAuth,connectAuthEmulator,signInAnonymously} from 'firebase/auth';
+import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator,doc,setDoc,getDoc,terminate} from 'firebase/firestore';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ test('isolated Firestore: bank, competing bids, ticket edits, every private form
   let now=Date.now();const prefix='qa-'+now,clients=[];
   for(const name of ['alice','bob','carol']){
     const app=initializeApp({projectId:'demo-track',apiKey:'demo-track-key'},prefix+name);
-    const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await signInAnonymously(auth);
+    const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await createUserWithEmailAndPassword(auth, 'qa-'+name+'-'+Date.now()+'@track.test', 'Local-test-2026!');
     const db=getFirestore(app);connectFirestoreEmulator(db,'127.0.0.1',8080);connectFunctionsEmulator(getFunctions(app),'127.0.0.1',5001);
     clients.push({app,db,store:createRaceStore(db,{clock:()=>now}),user:{uid:auth.currentUser.uid,username:prefix+'-'+name}});
   }

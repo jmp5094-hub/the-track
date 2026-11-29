@@ -2,6 +2,7 @@ import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {RunnerSilk} from './site/RunnerSilk';
 import {createRaceStore} from './data/race-store.mjs';
 import {createPrivateRoomCache} from './data/private-room-cache.mjs';
+import {privateInviteRoute,privateInviteUrl} from './data/private-invite.mjs';
 import {privateRaceClock,privateRaceNow,privateCountdownRemaining} from './data/private-clock.mjs';
 import {visiblePrivateRooms} from './data/private-room-list.mjs';
 import {simulateRaceWithHistory} from '../functions/race-engine.mjs';
@@ -19,7 +20,7 @@ import {LobbyView,RaceEntryView,RaceResultView} from "./site/RaceViews";
 import {AuctionView} from "./site/AuctionView";
 import { getCoatIndex, getCoatName } from "./data/horse-coats.mjs";
 import { initializeApp } from "firebase/app";
-import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
+import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInAnonymously, linkWithCredential, EmailAuthProvider, signOut, onAuthStateChanged } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, collection, addDoc, query, where, getDocs, onSnapshot, serverTimestamp, orderBy, limit, runTransaction, increment } from "firebase/firestore";
 
 // ─── FIREBASE CONFIG ──────────────────────────────────────────────────────────
@@ -1192,8 +1193,8 @@ function TrackWordmark() {
   return <span className="track-wordmark"><span className="track-mark" aria-hidden="true"><i/><i/><i/></span>The Track</span>;
 }
 
-function AuthScreen({ onLogin }) {
-  const [mode,setMode]=useState("login");
+function AuthScreen({ onLogin,initialMode='login' }) {
+  const [mode,setMode]=useState(initialMode);
   const [username,setUsername]=useState("");
   const [email,setEmail]=useState("");
   const [p,setP]=useState("");
@@ -1207,7 +1208,9 @@ function AuthScreen({ onLogin }) {
     }
     try {
       if(mode==="register"){
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), p);
+        const cred = auth.currentUser?.isAnonymous
+          ? await linkWithCredential(auth.currentUser,EmailAuthProvider.credential(email.trim(),p))
+          : await createUserWithEmailAndPassword(auth, email.trim(), p);
         const uid = cred.user.uid;
         await fbSaveUser(uid, { username: username.trim(), email: email.trim(), balance: 1000, joined: Date.now() });
         await fbSaveUserIndex(username.trim(), uid, "🏇", 1000);
@@ -1699,6 +1702,103 @@ function ProfilePanel({ user, schedule, auctionSchedule, now, onClose, onGoToRac
 
 // ─── PRIVATE RACES ────────────────────────────────────────────────────────────
 const PRIVATE_MONEY_NOTICE='Play money only. Your bank balance is never used or changed.';
+function PrivateInviteShare({race,user,onUpdate}){
+  const [notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{
+    if(race.inviteToken||race.finished)return;
+    let active=true;
+    raceStore.privateRace(user,race.code,'invite').then(({race:next})=>{
+      if(!active||auth.currentUser?.uid!==user.uid)return;
+      savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(getPrivateRaces()[next.code]);
+    }).catch(error=>{if(active)setNotice(error.message);});
+    return()=>{active=false;};
+  },[race.code,race.inviteToken,race.finished,user.uid]);
+  const url=race.inviteToken?privateInviteUrl(location.origin,race.code,race.inviteToken,isolatedQA):'';
+  const copy=async()=>{try{await navigator.clipboard.writeText(url);setNotice('Invite link copied.');}catch{setNotice('Select the link below to copy it.');}};
+  const share=async()=>{
+    if(navigator.share){try{await navigator.share({title:race.name,text:'Join my private race. Enter your name to play.',url});return;}catch(error){if(error.name==='AbortError')return;}}
+    await copy();
+  };
+  const lock=async()=>{setBusy(true);try{const {race:next}=await raceStore.privateRace(user,race.code,'lockJoins',{locked:!race.joinLocked});savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(getPrivateRaces()[next.code]);}catch(error){setNotice(error.message);}finally{setBusy(false);}};
+  return <section className="track-invite-share" aria-label="Invite players">
+    <strong>Invite family and friends</strong><p>Guests enter a name. Account holders join with their existing account.</p>
+    <div className="track-invite-actions"><button className="track-primary" disabled={!url||race.started||race.joinLocked} onClick={share}>Share invite</button><button className="track-secondary" disabled={!url||race.started||race.joinLocked} onClick={copy}>Copy link</button></div>
+    {url&&!race.started&&!race.joinLocked&&<input aria-label="Private race invite link" readOnly value={url} onFocus={event=>event.target.select()}/>}
+    {!race.started&&<button className="track-invite-lock" disabled={busy} onClick={lock}>{race.joinLocked?'Reopen joins':'Lock new joins'}</button>}
+    {(race.started||race.joinLocked)&&<p>New joins are closed. Existing players can still return using their link.</p>}
+    {notice&&<p role="status">{notice}</p>}
+  </section>;
+}
+
+function PrivateInviteScreen({code,token}){
+  const [identity,setIdentity]=useState(null),[authReady,setAuthReady]=useState(false),[showAuth,setShowAuth]=useState(false);
+  const [preview,setPreview]=useState(null),[room,setRoom]=useState(null),[name,setName]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true),[joining,setJoining]=useState(false);
+  const [refresh,setRefresh]=useState(0),[screen,setScreen]=useState('room'),[selected,setSelected]=useState(null),[finishWinner,setFinishWinner]=useState(null);
+  const joinTask=useRef(null),joiningRef=useRef(false);
+  useEffect(()=>onAuthStateChanged(auth,async account=>{
+    privateRoomCache.clear();setRoom(null);setScreen('room');setSelected(null);setAuthReady(false);
+    if(!account){setIdentity(null);setAuthReady(true);return;}
+    if(account.isAnonymous){setIdentity({uid:account.uid,isGuest:true});setAuthReady(true);return;}
+    try{const profile=await fbGetUser(account.uid);if(auth.currentUser?.uid!==account.uid)return;setIdentity({uid:account.uid,isGuest:false,...profile});}
+    catch{setError('Could not load your account. Please retry.');}
+    finally{if(auth.currentUser?.uid===account.uid)setAuthReady(true);}
+  }),[]);
+  const accept=next=>{if(auth.currentUser?.uid!==identity?.uid)return;savePrivateRaces({...getPrivateRaces(),[code]:next},identity.uid);setRoom(getPrivateRaces()[code]);};
+  useEffect(()=>{
+    if(!authReady)return;
+    let active=true,pending=false,timer;
+    const load=async()=>{
+      if(!active||pending)return;pending=true;clearTimeout(timer);
+      try{
+        const data=await raceStore.previewPrivateInvite(code,token);if(!active)return;
+        setPreview(data.preview);
+        if(data.race){accept(data.race);setError('');}
+        else if(identity&&!identity.isGuest&&identity.username&&data.preview.canJoin){
+          const key=identity.uid+':'+code+':'+token;
+          if(joinTask.current?.key!==key)joinTask.current={key,promise:raceStore.joinPrivateInvite(code,token,'')};
+          const joined=await joinTask.current.promise;if(active){accept(joined.race);setError('');}
+        }
+      }catch(reason){if(active){setError(reason.message||'Could not open this invite.');joinTask.current=null;}}
+      finally{pending=false;if(active){setLoading(false);if(identity?.uid)timer=setTimeout(load,2000);}}
+    };
+    const resume=()=>{if(document.visibilityState==='visible')load();};load();document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',resume);
+    return()=>{active=false;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',resume);};
+  },[code,token,identity?.uid,identity?.username,identity?.isGuest,authReady,refresh]);
+  const join=async event=>{
+    event.preventDefault();if(joiningRef.current)return;joiningRef.current=true;setJoining(true);setError('');
+    try{
+      const account=auth.currentUser||((await signInAnonymously(auth)).user);
+      const {race}=await raceStore.joinPrivateInvite(code,token,name);
+      if(auth.currentUser?.uid!==account.uid)return;
+      savePrivateRaces({...getPrivateRaces(),[code]:race},account.uid);setRoom(getPrivateRaces()[code]);setRefresh(value=>value+1);
+    }catch(reason){setError(reason.code==='auth/operation-not-allowed'?'Guest access is temporarily unavailable. Please ask the host to try again.':reason.message);}
+    finally{joiningRef.current=false;setJoining(false);}
+  };
+  const update=next=>{if(next?.code)accept(next);setRefresh(value=>value+1);};
+  const user=identity&&{...identity,username:room?.viewerName||identity.username||name};
+  const launch=next=>{setSelected(next);setScreen(next.finished?'result':'race');};
+  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,status:'racing',horses:selected.horses,coats:selected.coats||[],_privateCode:code};
+  const finish=async winner=>{setFinishWinner(winner);try{const {race}=await raceStore.privateRace(user,code,'settle');accept(race);setSelected(race);setScreen('result');setFinishWinner(null);setError('');}catch(reason){setError(reason.message);}};
+  if(showAuth)return <><button className="track-invite-return" onClick={()=>setShowAuth(false)}>← Back to private race</button><AuthScreen onLogin={account=>{setIdentity({...account,isGuest:false});setAuthReady(true);setShowAuth(false);setRefresh(value=>value+1);}}/></>;
+  return <div className="track-app track-invite-app"><style>{GS}</style>
+    <header className="track-invite-header"><TrackWordmark/>{identity&&!identity.isGuest?<a href={isolatedQA?'/?qa=1':'/'}>My account</a>:<button onClick={()=>setShowAuth(true)}>Sign in / create account</button>}</header>
+    {error&&<div className="track-invite-error" role="alert">{error} <button onClick={()=>finishWinner!==null?finish(finishWinner):setRefresh(value=>value+1)}>Retry</button></div>}
+    {screen==='race'&&synthetic?<RaceScreen race={synthetic} user={null} bets={room?.members?.[room.viewerName]?.bets||{}} onRaceEnd={finish}/>:
+      screen==='result'&&synthetic&&user?<PrivatePayoutScreen race={synthetic} winner={selected.winner} user={user} onLobby={()=>setScreen('room')} backLabel="BACK TO PRIVATE RACE"/>:
+      <main className="track-invite-main">
+        <p className="track-kicker">Private race invitation</p><h1>{preview?.name||'Join your family at The Track'}</h1>
+        {preview&&<p>Hosted by {preview.hostName}</p>}<p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
+        {loading||!authReady?<p role="status">Opening your invite…</p>:room&&user?<>
+          <p className="track-invite-access">{identity.isGuest?'Guest access':'Account access'} · Playing as <strong>{room.viewerName}</strong></p>
+          <PrivateRaceCard key={user.uid+code} race={room} user={user} onUpdate={update} onLaunch={launch} onClose={()=>{}} initialBetting/>
+          {identity.isGuest&&<p className="track-private-list-note">Keep this link and use the same browser to return to your ticket. Bank, auctions, and public games require an account.</p>}
+        </>:preview?.canJoin&&(!identity||identity.isGuest)?<form className="track-invite-join" onSubmit={join}>
+          <label htmlFor="invite-guest-name">Your name</label><input id="invite-guest-name" autoComplete="given-name" maxLength={30} minLength={2} required value={name} onChange={event=>setName(event.target.value)} disabled={joining} placeholder="e.g. Sarah"/>
+          <button className="track-primary" disabled={joining}>{joining?'Joining…':'Join race'}</button><p>No email or password needed. Your entries and tickets stay private.</p>
+        </form>:preview&&!room?<p>{preview.canJoin?'Joining with your account…':'New players can no longer join this race. Existing players should reopen the link in the browser they used to join.'}</p>:null}
+      </main>}
+  </div>;
+}
 function genRaceCode() {
   const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   return Array.from({length:6},()=>chars[Math.floor(Math.random()*chars.length)]).join("");
@@ -1913,14 +2013,14 @@ function CountdownIntro({race,startTime,clock=gameNow}) {
 
 // ─── PRIVATE RACE CARD ────────────────────────────────────────────────────────
 
-function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
+function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBetting=false }) {
   const countdownSeconds = privateCountdownSeconds(race);
   const isHost   = race.isHost===true;
   const me       = race.members?.[race.viewerName||user.username]||{};
   const myBets   = me.bets||{};
   const confirmed= me.confirmed||false;
   const members  = Object.entries(race.members||{});
-  const [betting,   setBetting]   = useState(false);
+  const [betting,   setBetting]   = useState(initialBetting&&!race.started&&!confirmed);
   const [localBets, setLocalBets] = useState({...myBets});
   const [flash,     setFlash]     = useState(null);
   const [countdown, setCountdown] = useState(null); // null = not started, number = ticking
@@ -2079,6 +2179,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
       </div>
 
       {/* Members */}
+      {isHost&&!race.finished&&<PrivateInviteShare race={race} user={user} onUpdate={onUpdate}/>}
       <div style={{marginBottom:12}}>
         <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:6}}>{totalMembers} MEMBER{totalMembers!==1?"S":""} · {confirmedCount} CONFIRMED</div>
         <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
@@ -4366,7 +4467,7 @@ function PrivatePrizeTickets({race,user,onUpdate}) {
   </section>;
 }
 
-function PrivatePayoutScreen({ race, winner, user, onLobby }) {
+function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LOBBY' }) {
   const [replaying,setReplaying]=useState(false);
   const code=race?._privateCode;
   const [pr,setPrivateRoom]=useState(()=>getPrivateRaces()[code]);
@@ -4472,7 +4573,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
       <button className="track-secondary" onClick={()=>setReplaying(true)} style={{marginBottom:12}}>Watch the winning roll</button>
       {replaying&&<RaceReplayScreen race={race} clip="finish" onClose={()=>setReplaying(false)}/>}
       <button onClick={onLobby} style={{padding:"14px 40px",borderRadius:12,border:"none",cursor:"pointer",background:"linear-gradient(135deg,#e5b678,#a27342)",color:"#141614",fontFamily:"var(--track-label)",fontWeight:700,fontSize:14,letterSpacing:3,boxShadow:"none"}}>
-        BACK TO LOBBY
+        {backLabel}
       </button>
     </div>
   );
@@ -5066,7 +5167,7 @@ function App() {
   useEffect(()=>{
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       privateRoomCache.clear();
-      if(firebaseUser) {
+      if(firebaseUser&&!firebaseUser.isAnonymous) {
         const userData = await fbGetUser(firebaseUser.uid);
         if(auth.currentUser?.uid!==firebaseUser.uid)return;
         if(userData) {
@@ -5307,4 +5408,7 @@ function App() {
   );
 }
 
-export default App;
+export default function TrackEntry(){
+  const invite=privateInviteRoute(location.href);
+  return invite?<PrivateInviteScreen {...invite}/>:<App/>;
+}

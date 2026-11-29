@@ -1,7 +1,7 @@
 import {privateStartAt} from './race-timing.mjs';
 
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>value?.[key]!==undefined).map(key=>[key,value[key]]));
-const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','seed','engineVersion','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode'];
+const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','seed','engineVersion','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode','joinLocked'];
 const MEMBER_FIELDS=['bets','pot','confirmed','joinedAt'];
 const RESULT_FIELDS=['bets','pot','odds','winner','payout','won'];
 
@@ -15,6 +15,7 @@ export function privateRoomView(race,uid,now=Date.now()) {
   const isHost=privateHostUid(race)===uid,memberName=privateMemberName(race,uid);
   if(!isHost&&!memberName)return null;
   const view={...pick(race,ROOM_FIELDS),isHost,viewerName:memberName||race.hostUsername,members:{}};
+  if(isHost&&race.inviteToken)view.inviteToken=race.inviteToken;
   for(const [name,member] of Object.entries(race.members||{})) {
     view.members[name]=isHost||member.uid===uid?pick(member,MEMBER_FIELDS):pick(member,['confirmed','joinedAt']);
   }

@@ -8,6 +8,7 @@ const crypto = require("crypto");
 admin.initializeApp();
 const db = admin.firestore();
 const {createPrivateGateway}=require('./private-gateway.mjs');
+const {requireAccount}=require('./account-access.mjs');
 const privateGateway=createPrivateGateway(db);
 const privateCall=handler=>onCall({memory:'256MiB',maxInstances:10},async request=>{
   try{return await handler(request);}
@@ -19,6 +20,8 @@ const privateCall=handler=>onCall({memory:'256MiB',maxInstances:10},async reques
 exports.readPrivateRooms=privateCall(privateGateway.read);
 exports.privateRoomAction=privateCall(privateGateway.act);
 exports.readPublicRaceActivity=privateCall(privateGateway.publicActivity);
+exports.previewPrivateInvite=privateCall(privateGateway.previewInvite);
+exports.joinPrivateInvite=privateCall(privateGateway.joinInvite);
 
 // ─── PROVABLY FAIR HELPERS ────────────────────────────────────────────────────
 function sha256(str) {
@@ -581,7 +584,7 @@ exports.raceSchedulerHttp = onRequest({ memory:"512MiB" }, async (req, res) => {
 
 // Refunds can affect a previous bidder: only this authenticated server handler writes both accounts.
 exports.placeAuctionBid=onCall({memory:'256MiB',maxInstances:10},async request=>{
-  if(!request.auth)throw new HttpsError('unauthenticated','Sign in to bid');
+  try{requireAccount(request);}catch(error){throw new HttpsError(error.code,error.message);}
   const {raceId,horse,amount}=request.data||{};
   if(typeof raceId!=='string'||!Number.isInteger(horse)||horse<0||horse>5||!Number.isFinite(amount))throw new HttpsError('invalid-argument','Invalid bid');
   const [profile,schedule]=await Promise.all([db.doc('users/'+request.auth.uid).get(),db.doc('global/auctionSchedule').get()]);

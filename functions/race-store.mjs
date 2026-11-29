@@ -2,6 +2,7 @@ import {simulateRaceWithHistory} from './race-engine.mjs';
 import {privateSeed,ENGINE_VERSION} from './race-rules.mjs';
 import {ODDS_SECONDS,bettingClosesAt,privateStartAt} from './race-timing.mjs';
 import {privateHostUid,privateMemberName} from './private-access.mjs';
+import {availableMemberName,validInviteToken} from './private-invites.mjs';
 
 export const money=value=>Math.round(Number(value)*100)/100;
 export function cleanTicket(input) {
@@ -114,7 +115,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
     });
   }
   async function privateRace(user,code,action,payload={}){
-    if(!user?.uid||!['create','join','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
+    if(!user?.uid||!['create','join','joinInvite','invite','lockJoins','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
     return transact(async tx=>{
       const pr=ref('global','privateRaces'),ur=ref('users',user.uid);
       const [ps,us]=await Promise.all([tx.get(pr),tx.get(ur)]);
@@ -126,11 +127,22 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
         if(!race)throw Error('Race not found');race={...race,fundingMode:'private-play-money',members:{...race.members}};
         const memberName=privateMemberName(race,user.uid);
         user={...user,username:memberName||user.username};
-        if(action==='join'){
-          if(race.started||race.finished)throw Error('This race has started');
-          if(!memberName&&Object.hasOwn(race.members,user.username))throw Error('This name is already in use in the private race');
-          race.members[user.username]??={uid:user.uid,bets:{},confirmed:false,joinedAt:clock()};
+        if(action==='join'||action==='joinInvite'){
+          if(!memberName){
+            if(action==='joinInvite'&&(!validInviteToken(payload.token)||payload.token!==race.inviteToken))throw Object.assign(Error('This invite is unavailable. Ask the host for a new link.'),{code:'permission-denied'});
+            if(race.started||race.finished)throw Error('This race has started');
+            if(race.joinLocked)throw Error('The host has closed new joins');
+            if(Object.keys(race.members).length>=200)throw Error('This race has reached its player limit');
+            if(action==='joinInvite')user={...user,username:availableMemberName(race.members,user.username)};
+            else if(Object.hasOwn(race.members,user.username))throw Error('This name is already in use in the private race');
+            race.members[user.username]={uid:user.uid,bets:{},confirmed:false,joinedAt:clock(),isGuest:user.isGuest===true};
+          }
         } else if(!memberName&&privateHostUid(race)!==user.uid)throw Object.assign(Error('Private race access denied'),{code:'permission-denied'});
+        if(action==='invite'||action==='lockJoins'){
+          if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can manage invites'),{code:'permission-denied'});
+          if(action==='invite'){if(!race.inviteToken){if(!validInviteToken(payload.token))throw Error('Invalid invite');race.inviteToken=payload.token;}}
+          else race.joinLocked=payload.locked===true;
+        }
         if(action==='redeem'){
           const isHost=privateHostUid(race)===user.uid;
           const targetName=payload?.memberName??memberName;

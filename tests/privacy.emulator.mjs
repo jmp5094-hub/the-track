@@ -2,7 +2,7 @@ import {createRequire} from 'node:module';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {initializeApp,deleteApp} from 'firebase/app';
-import {getAuth,connectAuthEmulator,signInAnonymously} from 'firebase/auth';
+import {getAuth,connectAuthEmulator,createUserWithEmailAndPassword} from 'firebase/auth';
 import {getFirestore,connectFirestoreEmulator,doc,getDoc,setDoc,collection,getDocs,terminate} from 'firebase/firestore';
 import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'firebase/functions';
 
@@ -16,7 +16,7 @@ test('authenticated privacy boundary against deployed emulator handlers and prod
     for(const name of ['host','guest','other','outsider','anonymous']){
       const clientApp=initializeApp({projectId:'demo-track',apiKey:'demo-track-key'},'privacy-'+name+'-'+Date.now());
       const auth=getAuth(clientApp);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
-      if(name!=='anonymous')await signInAnonymously(auth);
+      if(name!=='anonymous')await createUserWithEmailAndPassword(auth, 'qa-'+name+'-'+Date.now()+'@track.test', 'Local-test-2026!');
       const clientDb=getFirestore(clientApp);connectFirestoreEmulator(clientDb,'127.0.0.1',8080);
       const functions=getFunctions(clientApp);connectFunctionsEmulator(functions,'127.0.0.1',5001);
       const client={name,app:clientApp,db:clientDb,uid:auth.currentUser?.uid,call:async(fn,data={})=>(await httpsCallable(functions,fn)(data)).data};
