@@ -4,10 +4,27 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector3} from 'three';
 import {buildPlayback,worldAt,rootingHint,raceMoment,describeRoll,shotAt,FIRST_ROLL,LAND,MOVE,MOVE_END,NOSE,TRACK_FINISH} from './playback.mjs';
+import {RACE_FORMATS,validConditions} from '../../functions/race-rules.mjs';
 const fixture=JSON.parse(readFileSync(new URL('./exhibition.json',import.meta.url),'utf8'));
 const voice=JSON.parse(readFileSync(new URL('./voice.json',import.meta.url),'utf8'));
 const playback=buildPlayback(fixture,3500,12,3,voice);
 const roll=(dice,positions,extra={})=>({dice,positions,phase:'main',...extra});
+
+test('host overview keeps every active runner in frame for all formats, conditions and screen shapes',()=>{
+  for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type)){
+    const history=engine.simulateRaceWithHistory(type,condition,17,4),p=buildPlayback(history,3500,12,3,{},type,condition);
+    for(const time of [0,...p.starts.map(n=>n+MOVE_END)])for(const aspect of [.45,.7,1.4,2.8]){
+      const frame={...p.sample(time),overview:true},shot=shotAt(frame,aspect),camera=new PerspectiveCamera(shot.fov,aspect,.07,400);
+      camera.position.set(...shot.from);camera.lookAt(...shot.at);camera.updateMatrixWorld();
+      assert.deepEqual(shotAt({...frame,follow:0},aspect),shotAt({...frame,follow:5},aspect));
+      assert.deepEqual(shotAt({...frame,shot:'wire'},aspect),shotAt({...frame,shot:'pack'},aspect));
+      for(const id of frame.active)for(const dx of [-2,2])for(const y of [0,4.5]){
+        const projected=new Vector3(frame.world[id]+dx,y,(id-2.5)*1.56).project(camera);
+        assert.ok(Math.abs(projected.x)<1&&Math.abs(projected.y)<1,type+'/'+condition+' '+aspect+' clips #'+(id+1));
+      }
+    }
+  }
+});
 
 test('return-leg captions and doubles follow progress toward home, including fog reversals',()=>{
   const legs=[true,false,false,false,true,false],previous=[6,0,0,0,10,0];

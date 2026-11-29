@@ -2,6 +2,7 @@ import {horseLabel} from './data/horse-label.mjs';
 import {PrivateAuction} from './site/PrivateAuction';
 import RaceNight,{RaceNightLauncher,raceNightUrl} from './site/RaceNight';
 import {PrivateBetting,PrivateCelebration} from './site/PrivateBetting';
+import {PrivateStage,PrivateGate,PrivateDialog} from './site/PrivateStage';
 import {raceTimeline} from '../functions/race-timeline.mjs';
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {RunnerSilk} from './site/RunnerSilk';
@@ -1782,7 +1783,7 @@ function PrivateInviteScreen({code,token}){
   const update=next=>{if(next?.code)accept(next);setRefresh(value=>value+1);};
   const user=identity&&{...identity,username:room?.viewerName||identity.username||name};
   const launch=next=>{setSelected(next);setScreen(next.finished?'result':'race');};
-  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,status:'racing',horses:selected.horses,coats:selected.coats||[],_privateCode:code};
+  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,status:'racing',horses:selected.horses,coats:selected.coats||[],_privateCode:code,_privateHost:selected.isHost===true};
   const finish=async winner=>{setFinishWinner(winner);try{const {race}=await raceStore.privateRace(user,code,'settle');accept(race);setSelected(race);setScreen('result');setFinishWinner(null);setError('');}catch(reason){setError(reason.message);}};
   if(showAuth)return <><button className="track-invite-return" onClick={()=>setShowAuth(false)}>← Back to private race</button><AuthScreen onLogin={account=>{setIdentity({...account,isGuest:false});setAuthReady(true);setShowAuth(false);setRefresh(value=>value+1);}}/></>;
   return <div className="track-app track-invite-app"><style>{GS}</style>
@@ -2053,7 +2054,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
       if(launched||!privateRaceClock.ready())return;
       const remaining=privateCountdownRemaining(latestRace.current,privateRaceNow());
       setCountdown(remaining);
-      if(remaining!==previous&&remaining>0&&remaining<=3)sfx.countdownBeep(true);
+      if(isHost&&remaining!==previous&&remaining>0&&remaining<=3)sfx.countdownBeep(true);
       previous=remaining;
       if(remaining<=0){launched=true;onLaunch(latestRace.current);onClose();}
     };
@@ -2071,83 +2072,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
 
   // ── COUNTDOWN SCREEN — shown to everyone once race.started=true ──────────────
   if(race.started && !race.finished && countdown !== null) {
-    const ringPct = (countdown / countdownSeconds) * 100;
-    const totalPool = race.oddsView?.totalPool;
-    return (
-      <div data-private-countdown={countdown} style={{padding:"20px",background:"rgba(173,187,162,0.08)",border:"2px solid #adbba244",borderRadius:16,animation:"slideIn 0.2s ease-out"}}>
-        <CountdownIntro race={race} startTime={privateStartAt(race)} clock={privateRaceNow}/>
-        {/* Header */}
-        <div style={{textAlign:"center",marginBottom:16}}>
-          <div style={{fontSize:24,marginBottom:4}}>{rt.icon}</div>
-          <div style={{fontFamily:"var(--track-label)",color:"#fff",fontSize:15,letterSpacing:2}}>{race.name}</div>
-          <div style={{color:"#adbba2",fontSize:11,letterSpacing:2,marginTop:2}}>PRIVATE PLAY MONEY · BETS CLOSED</div>
-          <p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
-        </div>
-
-        {/* Countdown ring */}
-        <div style={{display:"flex",justifyContent:"center",marginBottom:16}}>
-          <div style={{position:"relative",width:120,height:120}}>
-            <svg width="120" height="120" style={{position:"absolute",top:0,left:0,transform:"rotate(-90deg)"}}>
-              <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="7"/>
-              <circle cx="60" cy="60" r="52" fill="none" stroke={timerColor} strokeWidth="7" strokeLinecap="round"
-                strokeDasharray={`${2*Math.PI*52}`}
-                strokeDashoffset={`${2*Math.PI*52*(1-ringPct/100)}`}
-                style={{transition:"stroke-dashoffset 1s linear, stroke 0.5s",filter:"none"}}/>
-            </svg>
-            <div style={{position:"absolute",inset:0,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center"}}>
-              <div style={{fontFamily:"var(--track-label)",color:timerColor,fontSize:34,fontWeight:900,lineHeight:1,textShadow:"none"}}>{countdown}</div>
-              <div style={{color:"#c4cbb7",fontSize:9,letterSpacing:2,marginTop:2}}>SECS</div>
-            </div>
-          </div>
-        </div>
-
-        <div style={{fontFamily:"var(--track-label)",color:"#c4cbb7",fontSize:10,letterSpacing:3,textAlign:"center",marginBottom:16,animation:"racingBlink 1s infinite"}}>
-          RACE STARTING SOON
-        </div>
-
-        {/* The server withholds unreleased odds from guest responses. */}
-        <div style={{width:"100%"}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
-            <span style={{color:"#c4cbb7",fontSize:10,letterSpacing:2}}>RACE ODDS</span>
-            {isHost
-              ? <span style={{color:"#e4c48b",fontSize:10}}>👑 ADMIN VIEW</span>
-              : !race.oddsView
-                ? <span style={{color:"#c4cbb7",fontSize:10}}>reveals at 10s</span>
-                : <span style={{color:"#e5b678",fontSize:10}}>final odds</span>
-            }
-          </div>
-          <div>
-            {liveOdds.map(({h,name,odds,totalOnHorse},i)=>{
-              const rank=odds?(i===0?"🥇":i===1?"🥈":i===2?"🥉":""):"";
-              const myBetAmt = parseFloat(myBets[h.id]||0);
-              return (
-                <div key={h.id} style={{marginBottom:6}}>
-                  <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:`${h.color}0d`,border:`1px solid ${h.color}44`,borderRadius:10}}>
-                    <div style={{width:30,height:30,borderRadius:"50%",background:`${h.color}18`,border:`2px solid ${h.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
-                    <div style={{flex:1}}>
-                      <div style={{color:h.color,fontWeight:700,fontSize:13}}>{rank} {horseLabel(h.id,name)}</div>
-                      {isHost&&<div style={{color:"#c4cbb7",fontSize:10,marginTop:1}}>{fmt2(totalOnHorse)} credits bet total</div>}
-                    </div>
-                    <div style={{textAlign:"right"}}>
-                      <div style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:16,fontWeight:900,textShadow:"none"}}>{odds?`${odds.toFixed(2)}x`:"—"}</div>
-                      {myBetAmt>0&&<div style={{color:"#e5b678",fontSize:10,marginTop:1}}>you: {fmt2(myBetAmt)} credits</div>}
-                    </div>
-                  </div>
-                  <div style={{height:3,background:"rgba(255,255,255,0.04)",borderRadius:2,marginTop:2,overflow:"hidden"}}>
-                    <div style={{height:"100%",borderRadius:2,background:h.color,width:odds?`${Math.min(100,100/odds*6)}%`:"0%",transition:"width 0.6s ease",boxShadow:"none"}}/>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {/* Pool total */}
-          <div style={{marginTop:10,padding:"8px 12px",background:"rgba(255,255,255,0.03)",border:"1px solid #ffffff0d",borderRadius:8,display:"flex",justifyContent:"space-between"}}>
-            <span style={{color:"#c4cbb7",fontSize:11}}>Total pool</span>
-            <span style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:13}}>{totalPool===undefined?'Hidden until release':fmt2(totalPool)+' credits'}</span>
-          </div>
-        </div>
-      </div>
-    );
+    return <PrivateStage host={isHost}><PrivateGate race={race} host={isHost}/></PrivateStage>;
   }
 
   return (
@@ -4378,6 +4303,10 @@ function UnifiedRaceScreen({ race, user, bets, auctionOwners, onRaceEnd, isRepla
 
   const chatProps = { raceId:race.id,user,msgs:chatMsgs,setMsgs:setChatMsgs,open:chatOpen,setOpen:setChatOpen,unread:chatUnread,setUnread:setChatUnread };
   if (invalid || (isReplay && history && !buildPlayback(history,ROLL_INTERVAL,TRACK_SPACES,TIEBREAK_SPACES,broadcastVoice,race.type,race.condition))) return <section className="track-race-unavailable"><h1>{race.name}</h1><p>This race history is unavailable. Its recorded result is preserved.</p><button className="track-primary" onClick={()=>window.location.reload()}>Retry loading</button></section>;
+  if(race._privateCode){
+    const content=<Broadcast {...{race,history,names,startTime}} interval={ROLL_INTERVAL} spaces={TRACK_SPACES} tieSpaces={TIEBREAK_SPACES} clock={privateRaceNow} onFinish={onRaceEnd} replay={isReplay} speedRef={replaySpeedRef} controlRef={replayControlRef} silent={race._privateHost!==true} presentation={race._privateHost===true?'host':'guest'}/>;
+    return isReplay?<div className="cast-replay">{content}</div>:<PrivateStage host={race._privateHost===true}>{content}</PrivateStage>;
+  }
   return <>
     <Broadcast {...{race,history,names,startTime}} interval={ROLL_INTERVAL} spaces={TRACK_SPACES}
       tieSpaces={TIEBREAK_SPACES} clock={race._privateCode?privateRaceNow:gameNow} replay={isReplay} speedRef={replaySpeedRef}
@@ -4427,7 +4356,7 @@ function PrivatePrizeTickets({race,user,onUpdate}) {
 }
 
 function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LOBBY' }) {
-  const [replaying,setReplaying]=useState(false);
+  const [replaying,setReplaying]=useState(false),[hostTickets,setHostTickets]=useState(false);
   const code=race?._privateCode;
   const [pr,setPrivateRoom]=useState(()=>getPrivateRaces()[code]);
   const [refreshError,setRefreshError]=useState(false);
@@ -4456,6 +4385,9 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
   const members  = Object.entries(results).sort((a,b)=>(b[1].payout||0)-(a[1].payout||0));
   const totalPool= pr.oddsView?.totalPool||0;
   const myResult = results[pr.viewerName||user?.username]||{};
+  if(pr.isHost&&replaying)return <RaceReplayScreen race={race} clip="finish" onClose={()=>setReplaying(false)}/>;
+  if(pr.isHost)return <PrivateStage host><PrivateCelebration race={{...pr,winner}} display/><footer className="cast-host-bar"><button onClick={()=>setReplaying(true)}>Watch the winning roll</button><button onClick={()=>setHostTickets(true)}>Private tickets</button><button className="cast-start" onClick={onLobby}>{backLabel}</button></footer>{hostTickets&&<PrivateDialog title="Private prize tickets" onClose={()=>setHostTickets(false)}><PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/></PrivateDialog>}</PrivateStage>;
+
 
   return (
     <div style={{minHeight:"100vh",background:"var(--track-bg)",display:"flex",flexDirection:"column",alignItems:"center",padding:"72px 16px 60px",overflowY:"auto"}}>
@@ -5256,6 +5188,7 @@ function App() {
       horses:    privateRace.horses,
       coats:     privateRace.coats||[],
       _privateCode: privateRace.code,
+      _privateHost: privateRace.isHost===true,
     };
     // Collect my bets from the private race member data
     const myData = privateRace.members?.[privateRace.viewerName||user?.username] || {};

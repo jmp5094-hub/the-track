@@ -162,6 +162,14 @@ export function raceMoment(frame,follow,condition='sunny'){
   return {kind:'quiet',horse:follow,title:`Root for ${follow+1}`,detail:frame.index<0?'Choose your runner below':'Every roll can change the lead'};
 }
 export function shotAt(frame,aspect,reduced=false){
+  if(frame.overview){
+    // The host mirrors this view for the whole room. Fit every active runner,
+    // including the last-place horse, without switching to a winner close-up.
+    const xs=frame.active.map(id=>frame.world[id]);
+    const lo=Math.min(...xs)-5,hi=Math.max(...xs)+5,center=(lo+hi)/2;
+    const distance=Math.max(23,(hi-lo)/(2*Math.tan(24*Math.PI/180)*Math.max(.25,aspect)));
+    return {from:[center,distance*.72,distance],at:[center,.5,0],fov:48};
+  }
   const narrow=aspect<1.5;
   if(frame.shot==='wire'&&!frame.steady){
     const center=frame.finishX+(frame.roundTrip?7:-7);
