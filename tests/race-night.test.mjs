@@ -6,7 +6,7 @@ const night={code:'NIGHTQ',hostUid:'host',hostUsername:'Host',members:{Host:{uid
 for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type))test(`Race Night ${type}/${condition} resets entries and preserves membership between rounds`,()=>{
   const config=nightRaceConfig({name:'Race 2',raceType:type,condition,entryMode:'auction',horses:['A','B','C','D','E','F']});
   const first=newNightRound(night,1,config,1000);first.members.Sarah.bets={2:10};first.members.Sarah.confirmed=true;first.redemptions={Sarah:{redeemedAt:1234}};first.auction={startedAt:1111,highBids:{}};
-  const second=newNightRound(night,2,config,2000);assert.notEqual(first.code,second.code);assert.notEqual(first.seed,second.seed);assert.equal(second.engineVersion,4);assert.deepEqual(second.members.Sarah,{uid:'guest',isGuest:true,joinedAt:2000,bets:{},pot:0,confirmed:false});assert.equal(second.redemptions,undefined);assert.equal(second.auction,undefined);assert.equal(first.members.Sarah.bets[2],10);
+  const second=newNightRound(night,2,config,2000);assert.notEqual(first.code,second.code);assert.notEqual(first.seed,second.seed);assert.equal(second.engineVersion,4);assert.deepEqual(second.members.Sarah,{uid:'guest',isGuest:true,joinedAt:2000,bets:{},pot:0,confirmed:false,watching:false});assert.equal(second.redemptions,undefined);assert.equal(second.auction,undefined);assert.equal(first.members.Sarah.bets[2],10);
 });
 test('TV projection exposes no player entries, tickets, UIDs, or host capabilities at any race phase',()=>{
   const race=newNightRound(night,1,{name:'TV QA',raceType:'standard',condition:'sunny',entryMode:'bets',horses:['A','B','C','D','E','F']},1000);

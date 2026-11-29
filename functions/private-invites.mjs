@@ -7,7 +7,7 @@ export function guestName(value){
 export function availableMemberName(members,name){
   const used=new Set(Object.keys(members).map(key=>key.normalize('NFKC').toLowerCase()));
   if(!used.has(name.normalize('NFKC').toLowerCase()))return name;
-  for(let suffix=2;suffix<=201;suffix++){const candidate=`${name} (${suffix})`;if(!used.has(candidate.normalize('NFKC').toLowerCase()))return candidate;}
-  throw Error('This race has reached its player limit');
+  for(let suffix=2;suffix<=used.size+1;suffix++){const candidate=`${name} (${suffix})`;if(!used.has(candidate.normalize('NFKC').toLowerCase()))return candidate;}
+  throw Error('Choose another player name');
 }
 export const validInviteToken=token=>typeof token==='string'&&/^[A-Za-z0-9_-]{32}$/.test(token);

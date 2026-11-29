@@ -1,8 +1,8 @@
 import {privateAuctionView} from './private-auction.mjs';
 
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>value?.[key]!==undefined).map(key=>[key,value[key]]));
-const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','seed','engineVersion','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode','joinLocked'];
-const MEMBER_FIELDS=['bets','pot','confirmed','joinedAt'];
+const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','seed','engineVersion','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode','joinLocked','continuationCode'];
+const MEMBER_FIELDS=['bets','pot','confirmed','watching','joinedAt'];
 const RESULT_FIELDS=['bets','pot','odds','winner','payout','won','betPayout','ownerPayout','auctionSpent','ownedHorseId'];
 
 // Older rooms already recorded the creator's UID on their membership. Never
@@ -19,7 +19,7 @@ export function privateRoomView(race,uid,now=Date.now()) {
   if(view.entryMode==='auction')view.auction=privateAuctionView(race,uid,now);
   if(isHost&&race.inviteToken)view.inviteToken=race.inviteToken;
   for(const [name,member] of Object.entries(race.members||{})) {
-    view.members[name]=isHost||member.uid===uid?pick(member,MEMBER_FIELDS):pick(member,['confirmed','joinedAt']);
+    view.members[name]=isHost||member.uid===uid?pick(member,MEMBER_FIELDS):pick(member,['confirmed','watching','joinedAt']);
   }
   if(race.memberResults) {
     view.memberResults=Object.fromEntries(Object.entries(race.memberResults)

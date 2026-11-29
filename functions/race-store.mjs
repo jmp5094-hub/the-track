@@ -117,7 +117,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
     });
   }
   async function privateRace(user,code,action,payload={}){
-    if(!user?.uid||!['create','delete','join','joinInvite','invite','lockJoins','openAuction','auctionBid','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
+    if(!user?.uid||!['create','delete','join','joinInvite','invite','lockJoins','openAuction','auctionBid','confirm','watch','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
     return transact(async tx=>{
       const pr=ref('global','privateRaces'),ur=ref('users',user.uid);
       const [ps,us]=await Promise.all([tx.get(pr),tx.get(ur)]);
@@ -126,6 +126,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
       const all=data(ps).races||{},balance=data(us).balance;let race=all[code];
       const archiveRef=['create','delete'].includes(action)?ref('privateRaceArchives',code):null;
       const archive=archiveRef?data(await tx.get(archiveRef)):null;
+      if(action==='create'&&data(await tx.get(ref('privateNights',code))).code)throw Error('Race code already exists');
       if(action==='delete'){
         const target=race||archive?.race;
         if(!target)throw Object.assign(Error('Race not found'),{code:'not-found'});
@@ -141,6 +142,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
       if(action==='create'){if(race||archive?.deletedAt!==undefined)throw Error('Race code already exists');race={...payload,code,fundingMode:'private-play-money',hostUid:user.uid,hostUsername:user.username,seed:privateSeed(code),engineVersion:ENGINE_VERSION,members:{[user.username]:{uid:user.uid,bets:{},confirmed:false,joinedAt:clock()}}};}
       else {
         if(!race)throw Error('Race not found');race={...race,fundingMode:'private-play-money',members:{...race.members}};
+        if(race.continuationCode&&action!=='redeem')throw Error('Open the current private race to continue');
         const memberName=privateMemberName(race,user.uid);
         user={...user,username:memberName||user.username};
         if(action==='join'||action==='joinInvite'){
@@ -148,7 +150,6 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
             if(action==='joinInvite'&&(!validInviteToken(payload.token)||payload.token!==race.inviteToken))throw Object.assign(Error('This invite is unavailable. Ask the host for a new link.'),{code:'permission-denied'});
             if(race.started||race.finished)throw Error('This race has started');
             if(race.joinLocked)throw Error('The host has closed new joins');
-            if(Object.keys(race.members).length>=200)throw Error('This race has reached its player limit');
             if(action==='joinInvite')user={...user,username:availableMemberName(race.members,user.username)};
             else if(Object.hasOwn(race.members,user.username))throw Error('This name is already in use in the private race');
             race.members[user.username]={uid:user.uid,bets:{},confirmed:false,joinedAt:clock(),isGuest:user.isGuest===true};
@@ -188,7 +189,14 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           const ticket=cleanTicket(payload),me=race.members[user.username];
           // Preserve evidence of a legacy bank deduction before an entry is edited.
           const legacy=me.debited&&!Object.hasOwn(me,'legacyBankDebit')?{legacyBankDebit:me.pot||0}:{};
-          race.members[user.username]={...me,...legacy,...ticket,confirmed:true,debited:false,uid:user.uid};
+          race.members[user.username]={...me,...legacy,...ticket,confirmed:true,watching:false,debited:false,uid:user.uid};
+        }
+        if(action==='watch'){
+          if(race.started||race.finished)throw Error('Betting has closed');
+          const me=race.members[user.username];
+          if(!me||me.uid!==user.uid)throw Object.assign(Error('Private race access denied'),{code:'permission-denied'});
+          if(me.confirmed||me.pot>0)throw Error('Your confirmed bets already make you ready');
+          race.members[user.username]={...me,watching:payload.watching===true};
         }
         if(action==='start'){if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can start this race'),{code:'permission-denied'});if(!race.started){if(race.entryMode==='auction'&&privateAuctionState(race,clock()).phase!=='complete')throw Error('Finish all six auction lots before starting the race');race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;}}
         if(action==='settle'){

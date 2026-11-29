@@ -4,6 +4,7 @@ import {privateRoomView,privateRoomsView,privateMemberName,publicRaceActivity} f
 import {randomBytes} from 'node:crypto';
 import {guestName,validInviteToken} from './private-invites.mjs';
 import {isGuestRequest,requireAccount} from './account-access.mjs';
+import {createRaceNightGateway} from './race-night.mjs';
 
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const requireUid=request=>request.auth?.uid||fail('unauthenticated','Sign in to access private races');
@@ -17,11 +18,14 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
       const snapshot=await db.doc('global/privateRaces').get(),race=snapshot.data()?.races?.[code];
       const room=race&&privateRoomView(race,request.auth?.uid,clock());
       if(!race||(!room&&(!validInviteToken(token)||token!==race.inviteToken)))fail('not-found','This invite is unavailable. Ask the host for a new link.');
+      if(race.continuationCode)return {serverNow:clock(),redirect:{code:race.continuationCode,token:race.inviteToken}};
       return {serverNow:clock(),preview:{code,name:race.name,hostName:race.hostUsername,canJoin:!race.started&&!race.finished&&!race.joinLocked},...(room?{race:room}:{})};
     },
     async joinInvite(request){
       const uid=requireUid(request),{code,token,name}=request.data||{};
       if(typeof code!=='string'||!/^[A-Z2-9]{6}$/.test(code))fail('invalid-argument','Invalid race code');
+      const source=(await db.doc('global/privateRaces').get()).data()?.races?.[code];
+      if(source?.continuationCode){await createRaceNightGateway(db,{clock}).act({...request,data:{code:source.continuationCode,action:'join',payload:{token,name}}});return {serverNow:clock(),redirect:{code:source.continuationCode,token}};}
       const isGuest=isGuestRequest(request);
       let username;
       if(isGuest){try{username=guestName(name);}catch(error){fail('invalid-argument',error.message);}}
@@ -38,11 +42,15 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
     },
     async act(request) {
       const uid=requireUid(request),{code,action}=request.data||{};
-      if(typeof code!=='string'||!/^[A-Z2-9]{6}$/.test(code)||!['create','delete','join','invite','lockJoins','openAuction','auctionBid','confirm','start','settle','redeem'].includes(action))fail('invalid-argument','Invalid private race request');
+      if(typeof code!=='string'||!/^[A-Z2-9]{6}$/.test(code)||!['create','delete','join','invite','lockJoins','openAuction','auctionBid','confirm','watch','start','settle','redeem'].includes(action))fail('invalid-argument','Invalid private race request');
+      if(action==='join'){
+        const source=(await db.doc('global/privateRaces').get()).data()?.races?.[code];
+        if(source?.continuationCode){await createRaceNightGateway(db,{clock}).act({...request,data:{code:source.continuationCode,action:'join'}});return {serverNow:clock(),continuationCode:source.continuationCode};}
+      }
       const isGuest=isGuestRequest(request);
       let username;
       if(isGuest){
-        if(!['auctionBid','confirm','settle','redeem'].includes(action))fail('permission-denied','Guests can only play races they joined through an invite');
+        if(!['auctionBid','confirm','watch','settle','redeem'].includes(action))fail('permission-denied','Guests can only play races they joined through an invite');
         const snapshot=await db.doc('global/privateRaces').get(),room=snapshot.data()?.races?.[code];
         username=room&&privateMemberName(room,uid);if(!username)fail('permission-denied','Private race access denied');
       }else{

@@ -1,6 +1,7 @@
+import {PrivateReadyBoard,confirmPrivateStart} from './site/PrivateReadyBoard';
 import {horseLabel} from './data/horse-label.mjs';
 import {PrivateAuction} from './site/PrivateAuction';
-import RaceNight,{RaceNightLauncher,raceNightUrl} from './site/RaceNight';
+import RaceNight,{RaceNightLauncher,RaceSetup,ContinuePrivateRace,raceNightUrl} from './site/RaceNight';
 import {PrivateBetting,PrivateCelebration} from './site/PrivateBetting';
 import {PrivateHostOdds} from './site/PrivateHostOdds';
 import {PrivateStage,PrivateGate,PrivateDialog} from './site/PrivateStage';
@@ -1758,6 +1759,7 @@ function PrivateInviteScreen({code,token}){
       if(!active||pending)return;pending=true;clearTimeout(timer);
       try{
         const data=await raceStore.previewPrivateInvite(code,token);if(!active)return;
+        if(data.redirect){location.replace(raceNightUrl(data.redirect.code,isolatedQA,data.redirect.token));return;}
         setPreview(data.preview);
         if(data.race){accept(data.race);setError('');}
         else if(identity&&!identity.isGuest&&identity.username&&data.preview.canJoin){
@@ -1775,7 +1777,7 @@ function PrivateInviteScreen({code,token}){
     event.preventDefault();if(joiningRef.current)return;joiningRef.current=true;setJoining(true);setError('');
     try{
       const account=auth.currentUser||((await signInAnonymously(auth)).user);
-      const {race}=await raceStore.joinPrivateInvite(code,token,name);
+      const joined=await raceStore.joinPrivateInvite(code,token,name);if(joined.redirect){location.replace(raceNightUrl(joined.redirect.code,isolatedQA,joined.redirect.token));return;}const {race}=joined;
       if(auth.currentUser?.uid!==account.uid)return;
       savePrivateRaces({...getPrivateRaces(),[code]:race},account.uid);setRoom(getPrivateRaces()[code]);setRefresh(value=>value+1);
     }catch(reason){setError(reason.code==='auth/operation-not-allowed'?'Guest access is temporarily unavailable. Please ask the host to try again.':reason.message);}
@@ -1819,13 +1821,9 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   const joiningRef = useRef(false);
   const [openedRace, setOpenedRace] = useState(null);
   const [showRedeemed,setShowRedeemed]=useState(false);
-  const [raceName, setRaceName]= useState("");
-  const [raceType, setRaceType]= useState("standard");
-  const [entryMode,setEntryMode]=useState("bets");
-  const [selCond,  setSelCond]  = useState("sunny");
   const [flash,    setFlash]  = useState(null);
   const [refresh,  setRefresh]= useState(0);
-  const [roomsLoaded,setRoomsLoaded]=useState(false);
+  const [roomsLoaded,setRoomsLoaded]=useState(false),[currentRoomCount,setCurrentRoomCount]=useState(null);
   const [allRaces,setAllRaces]=useState({});
   const [roomNow,setRoomNow]=useState(privateRaceNow);
   useEffect(()=>{const timer=setInterval(()=>setRoomNow(privateRaceNow()),1000);return()=>clearInterval(timer);},[]);
@@ -1854,22 +1852,8 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),3000);};
   const deletedRace=()=>{setAllRaces(getPrivateRaces());setOpenedRace(null);setTab('browse');setRefresh(n=>n+1);showFlash('Unused race deleted.');};
 
-  const createRace=async()=>{
-    if(!raceName.trim()){showFlash("Enter a race name",false);return;}
-    const newCode=genRaceCode();
-    const horses=pickHorseNames(newCode);
-    const coats=pickHorseCoats(newCode);
-    const condition = raceType==="magic_dice" ? "sunny" : selCond;
-    const race={
-      code:newCode, name:raceName.trim(), hostUsername:user.username,
-      raceType, entryMode, horses, coats, condition, seed:privateSeed(newCode), engineVersion:ENGINE_VERSION, created:Date.now(),
-      started:false, startedAt:null, finished:false, winner:null,
-      members:{ [user.username]:{ bets:{}, confirmed:false, joinedAt:Date.now() } }
-    };
-    try{await raceStore.privateRace(user,newCode,'create',race);}catch(e){showFlash(e.message,false);return;}
-    setCode(newCode); setRaceName(""); setTab("browse"); tick();
-    showFlash(`Race created! Code: ${newCode}`);
-  };
+  const [creating,setCreating]=useState(false),createBusy=useRef(false);
+  const createRace=async payload=>{if(createBusy.current)return;createBusy.current=true;setCreating(true);try{const nextCode=genRaceCode();await raceStore.raceNightAction(nextCode,'create',payload);location.assign(raceNightUrl(nextCode,isolatedQA));}catch(e){showFlash(e.message,false);createBusy.current=false;setCreating(false);}};
 
   const joinRace=async()=>{
     if(joiningRef.current)return;
@@ -1879,6 +1863,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
       let joined;
       try{joined=await raceStore.privateRace(user,c,'join');}
       catch(error){if(!/Race not found/i.test(error.message))throw error;await raceStore.raceNightAction(c,'join');location.assign(raceNightUrl(c,isolatedQA));return;}
+      if(joined.continuationCode){location.assign(raceNightUrl(joined.continuationCode,isolatedQA));return;}
       const {race}=joined;
       if(auth.currentUser?.uid!==user.uid)return;
       savePrivateRaces({...getPrivateRaces(),[race.code]:race},user.uid);
@@ -1940,10 +1925,10 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
         {/* BROWSE — my races */}
         {tab==="browse"&&(
           <div>
-            <RaceNightLauncher api={raceStore} qa={isolatedQA}/>
+            <RaceNightLauncher api={raceStore} qa={isolatedQA} onCount={setCurrentRoomCount}/>
             <p className="track-private-list-note">Finished races leave this list after 5 minutes.</p>
             {!roomsLoaded&&<p>Loading your private races…</p>}
-            {roomsLoaded&&myRaces.length===0&&(
+            {roomsLoaded&&currentRoomCount===0&&myRaces.length===0&&(
               <div style={{textAlign:"center",padding:"40px 0"}}>
                 <div style={{fontSize:40,marginBottom:12}}>🔒</div>
                 <p style={{color:"#c4cbb7",fontSize:13,marginBottom:16}}>No current private races.</p>
@@ -1959,49 +1944,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
           </div>
         )}
 
-        {/* CREATE */}
-        {tab==="create"&&(
-          <div>
-            <RaceNightLauncher api={raceStore} qa={isolatedQA}/>
-            <div style={{marginBottom:14}}>
-              <label style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>RACE NAME</label>
-              <input value={raceName} onChange={e=>setRaceName(e.target.value)} placeholder="e.g. Friday Night Showdown"
-                style={{width:"100%",marginTop:6,padding:"12px 14px",background:"rgba(255,255,255,0.05)",border:"1px solid #adbba233",borderRadius:8,color:"#fff",fontSize:15,outline:"none"}}
-                onFocus={e=>e.target.style.borderColor="#adbba2"} onBlur={e=>e.target.style.borderColor="#adbba233"}/>
-            </div>
-            <div style={{marginBottom:20}}>
-              <label className="track-private-style-label">ENTRY STYLE<select aria-label="Private race entry style" value={entryMode} onChange={e=>setEntryMode(e.target.value)}><option value="bets">Regular betting</option><option value="auction">Horse auction + betting</option></select></label>
-              <label style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>RACE TYPE</label>
-              <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:8}}>
-                {Object.entries(RACE_TYPES).map(([k,rt])=>(
-                  <button key={k} onClick={()=>{setRaceType(k);if(k==='magic_dice')setSelCond('sunny');}} style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${raceType===k?rt.color+"88":rt.color+"22"}`,background:raceType===k?`${rt.color}18`:"rgba(255,255,255,0.03)",color:raceType===k?rt.color:"#c4cbb7",cursor:"pointer",fontSize:12,fontWeight:700,transition:"all 0.15s"}}>
-                    {rt.icon} {rt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div style={{marginBottom:16}}>
-              <label style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>TRACK CONDITION</label>
-              <div style={{display:"flex",flexWrap:"wrap",gap:6,marginTop:8}}>
-                {Object.entries(TRACK_CONDITIONS).map(([k,cd])=>(
-                  <button key={k} onClick={()=>setSelCond(k)} disabled={raceType==="magic_dice"}
-                    style={{padding:"8px 14px",borderRadius:8,border:`1px solid ${selCond===k?cd.color+"88":cd.color+"22"}`,background:selCond===k?`${cd.color}18`:"rgba(255,255,255,0.03)",color:selCond===k?cd.color:"#c4cbb7",cursor:raceType==="magic_dice"?"not-allowed":"pointer",fontSize:12,fontWeight:700,opacity:raceType==="magic_dice"?0.4:1,transition:"all 0.15s"}}>
-                    {cd.icon} {cd.label}
-                  </button>
-                ))}
-              </div>
-              {raceType==="magic_dice"&&<div style={{color:"#c4cbb7",fontSize:10,marginTop:4}}>Magic Dice races are always Sunny</div>}
-            </div>
-            <div style={{padding:"12px 16px",background:"rgba(173,187,162,0.06)",border:"1px solid #adbba222",borderRadius:10,marginBottom:20,fontSize:12,color:"#c4cbb7",lineHeight:1.7}}>
-              <div>• You become the <span style={{color:"#adbba2",fontWeight:700}}>race admin</span> — only you can start the race</div>
-              <div>• Share the generated <span style={{color:"#e4c48b",fontWeight:700}}>6-character code</span> with players</div>
-              <div>• {entryMode==='auction'?'Open six timed horse lots, let everyone place their bets, then start when ready':'Everyone places bets, then you hit Start when ready'}</div>
-            </div>
-            <button onClick={createRace} style={{width:"100%",padding:"14px",borderRadius:12,border:"none",cursor:"pointer",background:"linear-gradient(135deg,#adbba2,#405c48)",color:"#fff",fontFamily:"var(--track-label)",fontWeight:700,fontSize:14,letterSpacing:2,boxShadow:"none"}}>
-              🔒 CREATE PRIVATE RACE
-            </button>
-          </div>
-        )}
+        {tab==='create'&&<RaceSetup creating pending={creating} makeHorses={pickHorseNames} onSubmit={createRace}/>}
 
         {/* JOIN */}
         {tab==="join"&&(
@@ -2030,6 +1973,7 @@ function CountdownIntro({race,startTime,clock=gameNow}) {
 // ─── PRIVATE RACE CARD ────────────────────────────────────────────────────────
 
 function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,initialBetting=false }) {
+  useEffect(()=>{if(race.continuationCode)location.replace(raceNightUrl(race.continuationCode,isolatedQA));},[race.continuationCode]);
   const countdownSeconds = privateCountdownSeconds(race);
   const isHost   = race.isHost===true;
   useEffect(()=>{if(isHost)raceAudio.load('odds-calls').catch(()=>{});},[isHost]);
@@ -2068,6 +2012,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,ini
   },[race.started, race.startedAt, race.finished, countdownSeconds]);
 
   const startRace=async()=>{
+    if(!confirmPrivateStart(race))return;
     try{await raceStore.privateRace(user,race.code,'start');onUpdate();}catch(e){showFlash(e.message,false);}
   };
 
@@ -2142,9 +2087,9 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,ini
 
       {/* My bets */}
       {race.finished&&<PrivatePrizeTickets race={race} user={user} onUpdate={onUpdate}/>}
-      {race.finished&&<button className="track-primary" onClick={()=>onLaunch(race)}>View private race result</button>}
+      {race.finished&&<><button className="track-primary" onClick={()=>onLaunch(race)}>View private race result</button><ContinuePrivateRace race={race} api={raceStore} makeHorses={pickHorseNames} qa={isolatedQA}/></>}
       {!race.started&&<>
-        <PrivateBetting race={race} member={me} onConfirm={async bets=>{const {race:next}=await raceStore.privateRace(user,race.code,'confirm',bets);savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(next);}}/>
+        {isHost&&<PrivateReadyBoard race={race}/>}<PrivateBetting race={race} member={me} onWatch={async watching=>{const {race:next}=await raceStore.privateRace(user,race.code,'watch',{watching});savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(next);}} onConfirm={async bets=>{const {race:next}=await raceStore.privateRace(user,race.code,'confirm',bets);savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(next);}}/>
         {isHost&&<button className="track-primary" onClick={startRace} disabled={deleting||(race.entryMode==='auction'&&race.auction?.phase!=='complete')}>🏁 START RACE</button>}
         {isHost&&!race.finished&&<button className="cast-button private-delete-button" disabled={deleting} onClick={deleteRace}>{deleting?'Deleting…':'Delete unused race'}</button>}
       </>}
@@ -4355,7 +4300,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
       try{
         const {races}=await raceStore.readPrivateRooms();
         if(cancelled||auth.currentUser?.uid!==user.uid)return;
-        savePrivateRaces(races,user.uid);setPrivateRoom(getPrivateRaces()[code]);setRefreshError(false);
+        savePrivateRaces(races,user.uid);setPrivateRoom(getPrivateRaces()[code]);setRefreshError(false);if(races[code]?.continuationCode)location.replace(raceNightUrl(races[code].continuationCode,isolatedQA));
       }catch(error){if(!cancelled)setRefreshError(true);}
       finally{loading=false;if(!cancelled)timer=setTimeout(load,2000);}
     };
@@ -4373,7 +4318,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
   const totalPool= pr.oddsView?.totalPool||0;
   const myResult = results[pr.viewerName||user?.username]||{};
   if(pr.isHost&&replaying)return <RaceReplayScreen race={race} clip="finish" onClose={()=>setReplaying(false)}/>;
-  if(pr.isHost)return <PrivateStage host><PrivateCelebration race={{...pr,winner}} display/><footer className="cast-host-bar"><button onClick={()=>setReplaying(true)}>Watch the winning roll</button><button onClick={()=>setHostTickets(true)}>Private tickets</button><button className="cast-start" onClick={onLobby}>{backLabel}</button></footer>{hostTickets&&<PrivateDialog title="Private prize tickets" onClose={()=>setHostTickets(false)}><PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/></PrivateDialog>}</PrivateStage>;
+  if(pr.isHost)return <PrivateStage host><PrivateCelebration race={{...pr,winner}} display/><footer className="cast-host-bar"><button onClick={()=>setReplaying(true)}>Watch the winning roll</button><button onClick={()=>setHostTickets(true)}>Private tickets</button><ContinuePrivateRace race={pr} api={raceStore} makeHorses={pickHorseNames} qa={isolatedQA}/><button className="cast-start" onClick={onLobby}>{backLabel}</button></footer>{hostTickets&&<PrivateDialog title="Private prize tickets" onClose={()=>setHostTickets(false)}><PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/></PrivateDialog>}</PrivateStage>;
 
 
   return (
