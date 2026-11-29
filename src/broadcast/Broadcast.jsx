@@ -1,4 +1,5 @@
 import {horseLabel} from '../data/horse-label.mjs';
+import {LivePrivateBets} from '../site/LivePrivateBets';
 import tieVoice from './voice-tie.json';
 import {startsTieRound} from '../../functions/race-timeline.mjs';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
@@ -53,7 +54,7 @@ export function RaceField({frame,names,follow,onFollow,flat=false,interactive=tr
 
 export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,names:rawNames,clock=Date.now,startTime=0,replay=false,
   speedRef,onFinish=()=>{},effects={},owners,bets={},
-  controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV',presentation='personal'}){
+  controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV',presentation='personal',privateTicket=null}){
   const names=rawNames.map((name,id)=>horseLabel(id,name));
   const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition),[history,interval,spaces,tieSpaces,race.type,race.condition]);
   const savedKey='track-follow-'+race.id;
@@ -222,6 +223,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       {frame?.done&&hostPresentation&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult}/>}
     </div><aside className="cast-roll"><DiceTray {...{frame,roll,magic}} follow={-1}/><div className="cast-call"><strong>{frame?.cue?.text||(frame?.tiePending?'We have a tie!':frame?.rolling?'Here come the dice…':frame?.done?names[frame.winner]+' wins.':'The field is ready.')}</strong><p>{summary}</p></div></aside></div>
     <footer className="cast-race-footer"><span>{frame?.done?'Winner':leaders.length>1?'Leaders':'Leader'} <strong>{frame?.done?names[frame.winner]:leadLabel}</strong></span>{hostPresentation&&<small>Horses: <a href="https://vinish.dev/free-3d-models/horses">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small>}</footer>
+    {!hostPresentation&&privateTicket&&<LivePrivateBets ticket={privateTicket} names={names}/>}
   </section>;
   return <section ref={broadcastRef} className={'track-broadcast'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')+(compact?' is-compact-race':'')+(expanded?' is-expanded':'')+(runnersOpen?' has-runners-open':'')} aria-label="Race broadcast">
     <header className="tv-heading"><div><p>{isPrivate?(nightMode?'Private Race Night':'Private play money · bank not used'):exhibition?'Exhibition replay':replay?'Replay':'Live at The Track'} · {frame?.tiebreak?`${frame.tieSpaces}-space roll-off · Matching numbers only`:<>{frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</>}</p><h1>{race.name}</h1></div>
