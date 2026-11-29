@@ -117,14 +117,28 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
     });
   }
   async function privateRace(user,code,action,payload={}){
-    if(!user?.uid||!['create','join','joinInvite','invite','lockJoins','openAuction','auctionBid','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
+    if(!user?.uid||!['create','delete','join','joinInvite','invite','lockJoins','openAuction','auctionBid','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
     return transact(async tx=>{
       const pr=ref('global','privateRaces'),ur=ref('users',user.uid);
       const [ps,us]=await Promise.all([tx.get(pr),tx.get(ur)]);
       // Balance is returned only for compatibility with already-open older clients.
       // Private entries, results and prize receipts never write to the bank ledger.
       const all=data(ps).races||{},balance=data(us).balance;let race=all[code];
-      if(action==='create'){if(race)throw Error('Race code already exists');race={...payload,code,fundingMode:'private-play-money',hostUid:user.uid,hostUsername:user.username,seed:privateSeed(code),engineVersion:ENGINE_VERSION,members:{[user.username]:{uid:user.uid,bets:{},confirmed:false,joinedAt:clock()}}};}
+      const archiveRef=['create','delete'].includes(action)?ref('privateRaceArchives',code):null;
+      const archive=archiveRef?data(await tx.get(archiveRef)):null;
+      if(action==='delete'){
+        const target=race||archive?.race;
+        if(!target)throw Object.assign(Error('Race not found'),{code:'not-found'});
+        if(privateHostUid(target)!==user.uid)throw Object.assign(Error('Only the host can delete this race'),{code:'permission-denied'});
+        if(target.started||target.finished)throw Object.assign(Error('Only races that have not started can be deleted'),{code:'failed-precondition'});
+        if(race){const next={...all};delete next[code];
+          // Retain the original record privately, including any legacy debit
+          // evidence, while removing the room and disabling its code/invites.
+          tx.set(archiveRef,{deletedAt:clock(),deletedByUid:user.uid,race});tx.set(pr,{races:next});
+        }
+        return {deleted:true,code,balance};
+      }
+      if(action==='create'){if(race||archive?.deletedAt!==undefined)throw Error('Race code already exists');race={...payload,code,fundingMode:'private-play-money',hostUid:user.uid,hostUsername:user.username,seed:privateSeed(code),engineVersion:ENGINE_VERSION,members:{[user.username]:{uid:user.uid,bets:{},confirmed:false,joinedAt:clock()}}};}
       else {
         if(!race)throw Error('Race not found');race={...race,fundingMode:'private-play-money',members:{...race.members}};
         const memberName=privateMemberName(race,user.uid);

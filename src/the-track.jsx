@@ -1765,7 +1765,7 @@ function PrivateInviteScreen({code,token}){
           if(joinTask.current?.key!==key)joinTask.current={key,promise:raceStore.joinPrivateInvite(code,token,'')};
           const joined=await joinTask.current.promise;if(active){accept(joined.race);setError('');}
         }
-      }catch(reason){if(active){setError(reason.message||'Could not open this invite.');joinTask.current=null;}}
+      }catch(reason){if(active){setError(reason.message||'Could not open this invite.');joinTask.current=null;if(reason.code==='functions/not-found'){privateRoomCache.remove(code,identity?.uid);setRoom(null);setPreview(null);setSelected(null);setScreen('room');}}}
       finally{pending=false;if(active){setLoading(false);if(identity?.uid)timer=setTimeout(load,2000);}}
     };
     const resume=()=>{if(document.visibilityState==='visible')load();};load();document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',resume);
@@ -1797,7 +1797,7 @@ function PrivateInviteScreen({code,token}){
         {preview&&<p>Hosted by {preview.hostName}</p>}<p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
         {loading||!authReady?<p role="status">Opening your invite…</p>:room&&user?<>
           <p className="track-invite-access">{identity.isGuest?'Guest access':'Account access'} · Playing as <strong>{room.viewerName}</strong></p>
-          <PrivateRaceCard key={user.uid+code} race={room} user={user} onUpdate={update} onLaunch={launch} onClose={()=>{}} initialBetting/>
+          <PrivateRaceCard key={user.uid+code} race={room} user={user} onUpdate={update} onLaunch={launch} onClose={()=>{}} onDeleted={()=>{setRoom(null);setPreview(null);setSelected(null);setError('This race was deleted. Ask the host for a new invite.');setRefresh(n=>n+1);}} initialBetting/>
           {identity.isGuest&&<p className="track-private-list-note">Keep this link and use the same browser to return to your ticket. Bank, auctions, and public games require an account.</p>}
         </>:preview?.canJoin&&(!identity||identity.isGuest)?<form className="track-invite-join" onSubmit={join}>
           <label htmlFor="invite-guest-name">Your name</label><input id="invite-guest-name" autoComplete="given-name" maxLength={30} minLength={2} required value={name} onChange={event=>setName(event.target.value)} disabled={joining} placeholder="e.g. Sarah"/>
@@ -1846,12 +1846,13 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
     load();return()=>{cancelled=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',resume);};
   },[user.uid,refresh]);
   const myRaces=roomsLoaded?visiblePrivateRooms(allRaces,roomNow):[];
-  const currentRoom=openedRace&&(allRaces[openedRace.code]||openedRace);
+  const currentRoom=openedRace&&(roomsLoaded?allRaces[openedRace.code]:openedRace);
   const ticketRaces=Object.values(allRaces).filter(race=>race.finished&&Object.entries(race.memberResults||{}).some(([name,result])=>result.payout>0&&(showRedeemed||!race.redemptions?.[name])))
     .sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0));
   const tick = race=>{if(race?.code)setAllRaces(getPrivateRaces());setRefresh(r=>r+1);};
 
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),3000);};
+  const deletedRace=()=>{setAllRaces(getPrivateRaces());setOpenedRace(null);setTab('browse');setRefresh(n=>n+1);showFlash('Unused race deleted.');};
 
   const createRace=async()=>{
     if(!raceName.trim()){showFlash("Enter a race name",false);return;}
@@ -1931,10 +1932,11 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
         {tab==="room"&&currentRoom&&(
           <section aria-label="Joined private race">
             <button type="button" onClick={()=>setTab("browse")} style={{background:"none",border:"none",color:"#adbba2",padding:"0 0 14px",cursor:"pointer",fontSize:12}}>← All races</button>
-            <PrivateRaceCard key={currentRoom.code} race={currentRoom} user={user} onUpdate={tick} onLaunch={onLaunchPrivateRace} onClose={onClose}/>
+            <PrivateRaceCard key={currentRoom.code} race={currentRoom} user={user} onUpdate={tick} onLaunch={onLaunchPrivateRace} onClose={onClose} onDeleted={deletedRace}/>
           </section>
         )}
 
+        {tab==='room'&&roomsLoaded&&!currentRoom&&<p role="status">This race is no longer available. It may have been deleted by the host.</p>}
         {/* BROWSE — my races */}
         {tab==="browse"&&(
           <div>
@@ -1952,7 +1954,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
               </div>
             )}
             {myRaces.map(race=>(
-              <PrivateRaceCard key={race.code} race={race} user={user} onUpdate={tick} onLaunch={onLaunchPrivateRace} onClose={onClose}/>
+              <PrivateRaceCard key={race.code} race={race} user={user} onUpdate={tick} onLaunch={onLaunchPrivateRace} onClose={onClose} onDeleted={deletedRace}/>
             ))}
           </div>
         )}
@@ -2027,7 +2029,7 @@ function CountdownIntro({race,startTime,clock=gameNow}) {
 
 // ─── PRIVATE RACE CARD ────────────────────────────────────────────────────────
 
-function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBetting=false }) {
+function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,initialBetting=false }) {
   const countdownSeconds = privateCountdownSeconds(race);
   const isHost   = race.isHost===true;
   useEffect(()=>{if(isHost)raceAudio.load('odds-calls').catch(()=>{});},[isHost]);
@@ -2038,6 +2040,13 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
   const [flash,     setFlash]     = useState(null);
   const [countdown, setCountdown] = useState(null); // null = not started, number = ticking
   const latestRace=useRef(race);latestRace.current=race;
+  const [deleting,setDeleting]=useState(false),deleteBusy=useRef(false);
+  const deleteRace=async()=>{
+    if(deleteBusy.current||!window.confirm(`Delete "${race.name}"?\n\nThis removes the unused race for everyone and cancels its pending bets and auction bids. Its invite will stop working. This cannot be reopened.`))return;
+    deleteBusy.current=true;setDeleting(true);
+    try{await raceStore.privateRace(user,race.code,'delete');privateRoomCache.remove(race.code,user.uid);onDeleted?.(race.code);}
+    catch(e){showFlash(e.message,false);}finally{deleteBusy.current=false;setDeleting(false);}
+  };
 
   const rt = RACE_TYPES[race.raceType]||RACE_TYPES.standard;
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),2500);};
@@ -2136,7 +2145,8 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
       {race.finished&&<button className="track-primary" onClick={()=>onLaunch(race)}>View private race result</button>}
       {!race.started&&<>
         <PrivateBetting race={race} member={me} onConfirm={async bets=>{const {race:next}=await raceStore.privateRace(user,race.code,'confirm',bets);savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(next);}}/>
-        {isHost&&<button className="track-primary" onClick={startRace} disabled={race.entryMode==='auction'&&race.auction?.phase!=='complete'}>🏁 START RACE</button>}
+        {isHost&&<button className="track-primary" onClick={startRace} disabled={deleting||(race.entryMode==='auction'&&race.auction?.phase!=='complete')}>🏁 START RACE</button>}
+        {isHost&&!race.finished&&<button className="cast-button private-delete-button" disabled={deleting} onClick={deleteRace}>{deleting?'Deleting…':'Delete unused race'}</button>}
       </>}
     </div>
   );

@@ -56,6 +56,7 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
   const membershipRef=(uid,code)=>db.doc(`privateNightMemberships/${uid}/nights/${code}`);
   async function response(code,uid){
     const snap=await db.doc('privateNights/'+code).get(),night=snap.data();
+    if(night?.deletedAt!==undefined)fail('not-found','This Race Night was deleted by the host');
     if(!night||!privateMemberName(night,uid))fail('permission-denied','This Race Night is private');
     const race=roundFrom(await roundRef(code,night.roundNumber).get()),now=clock();
     return {serverNow:now,night:nightView(night,uid),race:nightRoundView(race,uid,now)||{...nightDisplayRound(race,now),spectating:true}};
@@ -66,10 +67,10 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
       if(view==='list'){
         uidOf(request);const links=await db.collection(`privateNightMemberships/${uid}/nights`).orderBy('created','desc').limit(20).get();
         const docs=links.empty?[]:await db.getAll(...links.docs.map(d=>db.doc('privateNights/'+d.id)));
-        return {serverNow:clock(),nights:docs.map(d=>d.data()).filter(n=>n&&privateMemberName(n,uid)).map(n=>nightView(n,uid))};
+        return {serverNow:clock(),nights:docs.map(d=>d.data()).filter(n=>n&&n.deletedAt===undefined&&privateMemberName(n,uid)).map(n=>nightView(n,uid))};
       }
       if(!validCode(code))fail('not-found','This Race Night link is unavailable');
-      const night=(await db.doc('privateNights/'+code).get()).data();if(!night)fail('not-found','This Race Night link is unavailable');
+      const night=(await db.doc('privateNights/'+code).get()).data();if(!night||night.deletedAt!==undefined)fail('not-found','This Race Night link is unavailable or was deleted by the host');
       const member=uid&&privateMemberName(night,uid),now=clock();
       if(view==='display'){
         if(!validInviteToken(given)||given!==night.displayToken)fail('permission-denied','This TV link has been disconnected. Ask the host for a new link.');
@@ -91,8 +92,8 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
     async act(request){
       const user=await profile(request),{code,action,payload={}}=request.data||{};
       if(!payload||typeof payload!=='object'||Array.isArray(payload))fail('invalid-argument','Invalid Race Night request');
-      if(!validCode(code)||!['create','join','next','end','sound','resetDisplay','start','confirm','openAuction','auctionBid','settle','redeem'].includes(action))fail('invalid-argument','Invalid Race Night request');
-      if(['create','next','end','sound','resetDisplay','start','openAuction'].includes(action))requireAccount(request);
+      if(!validCode(code)||!['create','delete','join','next','end','sound','resetDisplay','start','confirm','openAuction','auctionBid','settle','redeem'].includes(action))fail('invalid-argument','Invalid Race Night request');
+      if(['create','delete','next','end','sound','resetDisplay','start','openAuction'].includes(action))requireAccount(request);
       const config=['create','next'].includes(action)?nightRaceConfig(payload.race):null;
       if(action==='create'&&(typeof payload.name!=='string'||!payload.name.trim()||payload.name.length>100))fail('invalid-argument','Enter a name for your Race Night');
       // Generate capabilities outside retries; no client can choose a host or display token.
@@ -107,6 +108,16 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
         }
         if(!night)fail('not-found','Race Night not found');
         const memberName=privateMemberName(night,user.uid),host=night.hostUid===user.uid;
+        if(action==='delete'){
+          if(!host)fail('permission-denied','Only the host can delete this Race Night');
+          if(night.deletedAt!==undefined)return;
+          const race=roundFrom(await tx.get(roundRef(code,night.roundNumber)));
+          if(night.roundNumber!==1||!race||race.started||race.finished)fail('failed-precondition','Only an unused Race Night can be deleted. End this Race Night to keep existing tickets.');
+          tx.update(nr,{deletedAt:now,closed:true});
+          for(const member of Object.values(night.members))tx.delete(membershipRef(member.uid,code));
+          return;
+        }
+        if(night.deletedAt!==undefined)fail('not-found','This Race Night was deleted by the host');
         if(action==='join'){
           if(memberName)return;
           if(night.closed)fail('failed-precondition','This Race Night has ended');
@@ -139,7 +150,7 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
         try{const result=await store.privateRace({...user,username:memberName},race.code,action,payload.data||{});alreadyRedeemed=result.alreadyRedeemed===true;}
         catch(error){fail(error.code||'failed-precondition',error.message);}
       });
-      return {...await response(code,user.uid),...(action==='redeem'?{alreadyRedeemed}:{} )};
+      return action==='delete'?{serverNow:clock(),deleted:true,code}:{...await response(code,user.uid),...(action==='redeem'?{alreadyRedeemed}:{} )};
     }
   };
 }
