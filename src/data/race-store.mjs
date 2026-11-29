@@ -8,10 +8,12 @@ export function createRaceStore(db,options){
   const call=async(name,input)=>{
     const sent=privateRaceClock.mark();
     const result=(await httpsCallable(getFunctions(db.app),name)(input)).data;
-    if(['readPrivateRooms','privateRoomAction','previewPrivateInvite','joinPrivateInvite'].includes(name))privateRaceClock.sync(result.serverNow,sent);
+    if(['readPrivateRooms','privateRoomAction','previewPrivateInvite','joinPrivateInvite','readRaceNight','raceNightAction'].includes(name))privateRaceClock.sync(result.serverNow,sent);
     return result;
   };
   return {...store,
+    readRaceNight:async(code,view,token,before)=>call('readRaceNight',{code,view,token,before}),
+    raceNightAction:async(code,action,payload={})=>call('raceNightAction',{code,action,payload}),
     bid:async(user,race,horse,amount)=>call('placeAuctionBid',{raceId:race.id,horse,amount}),
     privateRace:async(user,code,action,payload={})=>call('privateRoomAction',{code,action,payload}),
     readPrivateRooms:async()=>call('readPrivateRooms',{}),

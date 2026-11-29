@@ -23,6 +23,10 @@ exports.privateRoomAction=privateCall(privateGateway.act);
 exports.readPublicRaceActivity=privateCall(privateGateway.publicActivity);
 exports.previewPrivateInvite=privateCall(privateGateway.previewInvite);
 exports.joinPrivateInvite=privateCall(privateGateway.joinInvite);
+const {createRaceNightGateway}=require('./race-night.mjs');
+const raceNightGateway=createRaceNightGateway(db);
+exports.readRaceNight=privateCall(raceNightGateway.read);
+exports.raceNightAction=privateCall(raceNightGateway.act);
 
 // ─── PROVABLY FAIR HELPERS ────────────────────────────────────────────────────
 function sha256(str) {

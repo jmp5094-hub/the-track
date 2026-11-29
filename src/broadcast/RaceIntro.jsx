@@ -5,9 +5,9 @@ import {useRaceAudio} from './AudioControls';
 import {raceAudio} from './audio-session';
 import './intro.css';
 
-export function RaceIntro({raceId,condition='sunny',startTime,clock=Date.now,controlRef,showCountdown=false}) {
+export function RaceIntro({raceId,condition='sunny',startTime,clock=Date.now,controlRef,showCountdown=false,silent=false}) {
   const audioState=useRaceAudio();
-  const options=useRef({});options.current={startTime,clock,soundOn:audioState.enabled&&audioState.voiceReady,controlRef};
+  const options=useRef({});options.current={startTime,clock,soundOn:!silent&&audioState.enabled&&audioState.voiceReady,controlRef};
   const [view,setView]=useState(null);
   useEffect(()=>{
     let timer,source,context,buffer,loading=false,retryAt=0,disposed=false,lastPaint='',lastVersion,seen=new Set();

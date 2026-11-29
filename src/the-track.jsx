@@ -1,5 +1,7 @@
 import {horseLabel} from './data/horse-label.mjs';
 import {PrivateAuction} from './site/PrivateAuction';
+import RaceNight,{RaceNightLauncher,raceNightUrl} from './site/RaceNight';
+import {PrivateBetting,PrivateCelebration} from './site/PrivateBetting';
 import {raceTimeline} from '../functions/race-timeline.mjs';
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {RunnerSilk} from './site/RunnerSilk';
@@ -1871,7 +1873,10 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
     const c=joinCode.trim().toUpperCase();if(!c){showFlash('Enter a race code',false);return;}
     joiningRef.current=true;setJoining(true);setFlash(null);
     try{
-      const {race}=await raceStore.privateRace(user,c,'join');
+      let joined;
+      try{joined=await raceStore.privateRace(user,c,'join');}
+      catch(error){if(!/Race not found/i.test(error.message))throw error;await raceStore.raceNightAction(c,'join');location.assign(raceNightUrl(c,isolatedQA));return;}
+      const {race}=joined;
       if(auth.currentUser?.uid!==user.uid)return;
       savePrivateRaces({...getPrivateRaces(),[race.code]:race},user.uid);
       setAllRaces(races=>({...races,[race.code]:race}));
@@ -1931,6 +1936,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
         {/* BROWSE — my races */}
         {tab==="browse"&&(
           <div>
+            <RaceNightLauncher api={raceStore} qa={isolatedQA}/>
             <p className="track-private-list-note">Finished races leave this list after 5 minutes.</p>
             {!roomsLoaded&&<p>Loading your private races…</p>}
             {roomsLoaded&&myRaces.length===0&&(
@@ -1952,6 +1958,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
         {/* CREATE */}
         {tab==="create"&&(
           <div>
+            <RaceNightLauncher api={raceStore} qa={isolatedQA}/>
             <div style={{marginBottom:14}}>
               <label style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>RACE NAME</label>
               <input value={raceName} onChange={e=>setRaceName(e.target.value)} placeholder="e.g. Friday Night Showdown"
@@ -2025,8 +2032,6 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
   const myBets   = me.bets||{};
   const confirmed= me.confirmed||false;
   const members  = Object.entries(race.members||{});
-  const [betting,   setBetting]   = useState(initialBetting&&!race.started&&!confirmed);
-  const [localBets, setLocalBets] = useState({...myBets});
   const [flash,     setFlash]     = useState(null);
   const [countdown, setCountdown] = useState(null); // null = not started, number = ticking
   const latestRace=useRef(race);latestRace.current=race;
@@ -2056,16 +2061,6 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
     return ()=>clearInterval(t);
   },[race.started, race.startedAt, race.finished, countdownSeconds]);
 
-  const saveBet=(hid,val)=>{
-    const n=parseFloat(val); const b={...localBets};
-    if(!val||isNaN(n)||n<=0) delete b[hid]; else b[hid]=n;
-    setLocalBets(b);
-  };
-
-  const confirmBets=async()=>{
-    try{await raceStore.privateRace(user,race.code,'confirm',localBets);setBetting(false);onUpdate();showFlash('Bets confirmed');}
-    catch(e){showFlash(e.message,false);}
-  };
   const startRace=async()=>{
     try{await raceStore.privateRace(user,race.code,'start');onUpdate();}catch(e){showFlash(e.message,false);}
   };
@@ -2237,52 +2232,10 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBettin
       {/* My bets */}
       {race.finished&&<PrivatePrizeTickets race={race} user={user} onUpdate={onUpdate}/>}
       {race.finished&&<button className="track-primary" onClick={()=>onLaunch(race)}>View private race result</button>}
-      {!race.started&&(
-        <div>
-          {!betting&&(
-            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              {!confirmed?(
-                <button onClick={()=>setBetting(true)} style={{flex:1,padding:"10px",borderRadius:9,border:"1px solid #adbba244",background:"rgba(173,187,162,0.08)",color:"#adbba2",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:12}}>
-                  🎫 Place Bets
-                </button>
-              ):(
-                <div style={{flex:1,padding:"10px",borderRadius:9,background:"rgba(151,189,136,0.07)",border:"1px solid #97bd8833",textAlign:"center"}}>
-                  <span style={{color:"#97bd88",fontWeight:700,fontSize:12}}>✓ Bets Confirmed · {fmt2(Object.values(myBets).reduce((s,v)=>s+(parseFloat(v)||0),0))} credits</span>
-                  <button onClick={()=>{setBetting(true);}} style={{marginLeft:10,background:"none",border:"1px solid #ffffff22",borderRadius:5,color:"#c4cbb7",padding:"2px 8px",cursor:"pointer",fontSize:10}}>Edit</button>
-                </div>
-              )}
-              {isHost&&!race.started&&(
-                <button onClick={startRace} disabled={race.entryMode==='auction'&&race.auction?.phase!=='complete'} title={race.entryMode==='auction'&&race.auction?.phase!=='complete'?'Complete the auction first':undefined} style={{padding:"10px 18px",borderRadius:9,border:"none",background:"linear-gradient(135deg,#d48d80,#b77d58)",color:"#fff",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:12,boxShadow:"none"}}>
-                  🏁 START RACE
-                </button>
-              )}
-            </div>
-          )}
-          {betting&&(
-            <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid #ffffff0d",borderRadius:10,padding:"12px"}}>
-              <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:8}}>PLACE YOUR BETS · PLAY-MONEY CREDITS</div>
-              {HORSES.map((h,i)=>{
-                const name=race.horses?.[i]||h.name;
-                const val=localBets[h.id]||"";
-                return (
-                  <div key={h.id} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
-                    <div style={{width:8,height:8,borderRadius:"50%",background:h.color,flexShrink:0}}/>
-                    <span style={{flex:1,color:h.color,fontWeight:600,fontSize:13}}>{horseLabel(h.id,name)}</span>
-                    <div style={{position:"relative"}}>
-                      <input aria-label={`${horseLabel(h.id,name)} play-money credits`} type="number" min="0" step="0.01" placeholder="0" value={val} onChange={e=>saveBet(h.id,e.target.value)}
-                        style={{width:80,padding:"6px",background:"rgba(255,255,255,0.07)",border:"1px solid #ffffff18",borderRadius:6,color:"#fff",fontSize:16,outline:"none"}}/>
-                    </div>
-                  </div>
-                );
-              })}
-              <div style={{display:"flex",gap:8,marginTop:10}}>
-                <button onClick={()=>setBetting(false)} style={{flex:1,padding:"9px",borderRadius:7,border:"1px solid #ffffff22",background:"transparent",color:"#c4cbb7",cursor:"pointer",fontSize:12}}>Cancel</button>
-                <button onClick={confirmBets} style={{flex:2,padding:"9px",borderRadius:7,border:"none",background:"linear-gradient(135deg,#e5b678,#97bd88)",color:"#141614",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:12,letterSpacing:1}}>🔒 CONFIRM BETS</button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {!race.started&&<>
+        <PrivateBetting race={race} member={me} onConfirm={async bets=>{const {race:next}=await raceStore.privateRace(user,race.code,'confirm',bets);savePrivateRaces({...getPrivateRaces(),[next.code]:next},user.uid);onUpdate(next);}}/>
+        {isHost&&<button className="track-primary" onClick={startRace} disabled={race.entryMode==='auction'&&race.auction?.phase!=='complete'}>🏁 START RACE</button>}
+      </>}
     </div>
   );
 }
@@ -4511,13 +4464,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
       <div style={{color:"#c4cbb7",fontSize:11,letterSpacing:3,marginBottom:8}}>{rt.icon} {pr.name.toUpperCase()} · PRIVATE PLAY MONEY</div>
       <p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
 
-      {/* Winner banner */}
-      <div style={{textAlign:"center",marginBottom:28,padding:"24px 40px",borderRadius:18,background:`${winnerH.color}0c`,border:`2px solid ${winnerH.color}55`,boxShadow:"none",width:"100%",maxWidth:480}}>
-        <div style={{fontSize:52,marginBottom:6}}>🏆</div>
-        <div style={{fontFamily:"var(--track-label)",color:winnerH.color,fontSize:26,letterSpacing:3,textShadow:"none"}}>{wName}</div>
-        <div style={{color:"#c4cbb7",letterSpacing:3,marginTop:4,fontSize:11}}>WINS THE RACE</div>
-        <div style={{marginTop:10,color:"#c4cbb7",fontSize:12}}>Total pool: <span style={{color:"#e4c48b",fontFamily:"var(--track-label)"}}>{fmt2(totalPool)} credits</span></div>
-      </div>
+      <PrivateCelebration race={{...pr,winner}} result={myResult}/>
 
       {pr.entryMode==='auction'&&<p className="track-private-money-note">Auction pool: {fmt2(pr.auction?.pot||0)} credits · Betting pool: {fmt2(totalPool)} credits</p>}
       {/* My result */}
@@ -5418,6 +5365,8 @@ function App() {
 }
 
 export default function TrackEntry(){
+  const params=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1));
+  if(params.has('night'))return <RaceNight api={raceStore} auth={auth} getProfile={fbGetUser} AuthScreen={AuthScreen} makeHorses={pickHorseNames} qa={isolatedQA} code={params.get('night')} display={params.get('screen')==='tv'} token={fragment.get(params.get('screen')==='tv'?'display':'invite')||''}/>;
   const invite=privateInviteRoute(location.href);
   return invite?<PrivateInviteScreen {...invite}/>:<App/>;
 }

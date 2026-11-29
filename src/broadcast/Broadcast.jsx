@@ -51,7 +51,7 @@ export function RaceField({frame,names,follow,onFollow,flat=false}){
 
 export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,names:rawNames,clock=Date.now,startTime=0,replay=false,
   speedRef,onFinish=()=>{},effects={},owners,bets={},
-  controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false}){
+  controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV'}){
   const names=rawNames.map((name,id)=>horseLabel(id,name));
   const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition),[history,interval,spaces,tieSpaces,race.type,race.condition]);
   const savedKey='track-follow-'+race.id;
@@ -89,7 +89,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     document.addEventListener('keydown',escape);
     return()=>{document.body.style.overflow=overflow;hidden.forEach(([node,inert])=>{node.inert=inert;});document.removeEventListener('keydown',escape);if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});};
   },[expanded]);
-  const audioState=useRaceAudio(),soundOn=audioState.enabled,audioMix=audioState.mix;
+  const audioState=useRaceAudio(),soundOn=!silent&&audioState.enabled,audioMix=audioState.mix;
   const [display,setDisplay]=useState(null);
   const [fullscreen,setFullscreen]=useState(Boolean(document.fullscreenElement));
   const [fullscreenError,setFullscreenError]=useState('');
@@ -211,9 +211,9 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const moment=raceMoment(frame,follow,race.condition||'sunny');
   const stageLayout=compact||expanded;
   return <section ref={broadcastRef} className={'track-broadcast'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')+(compact?' is-compact-race':'')+(expanded?' is-expanded':'')+(runnersOpen?' has-runners-open':'')} aria-label="Race broadcast">
-    <header className="tv-heading"><div><p>{isPrivate?'Private play money · bank not used':exhibition?'Exhibition replay':replay?'Replay':'Live at The Track'} · {frame?.tiebreak?`${frame.tieSpaces}-space roll-off · Matching numbers only`:<>{frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</>}</p><h1>{race.name}</h1></div>
+    <header className="tv-heading"><div><p>{isPrivate?(nightMode?'Private Race Night':'Private play money · bank not used'):exhibition?'Exhibition replay':replay?'Replay':'Live at The Track'} · {frame?.tiebreak?`${frame.tieSpaces}-space roll-off · Matching numbers only`:<>{frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</>}</p><h1>{race.name}</h1></div>
       <div className="tv-tools"><select aria-label="Race view" value={viewMode} onChange={e=>{setViewMode(e.target.value);savePreference('track-view',e.target.value);}}><option value="trackside">Trackside 3D</option><option value="steady">Steady 3D</option><option value="board">Board view</option></select>
-        <AudioControls compact={stageLayout}/>
+        {silent?<span className="night-audio-routing">{silentLabel}</span>:<AudioControls compact={stageLayout}/>}
         {stageLayout&&!flat&&<button ref={runnersButton} className="tv-runners-toggle" type="button" aria-expanded={runnersOpen} aria-controls={runnersId} onClick={()=>setRunnersOpen(open=>!open)}>Runners</button>}
         <button ref={expandButton} className="tv-expand" type="button" aria-pressed={expanded} onClick={()=>{setExpanded(open=>!open);setRunnersOpen(false);}}>{expanded?'Exit expanded race':'Expand race'}</button>
         {!stageLayout&&document.fullscreenEnabled&&<button className="tv-fullscreen" type="button" onClick={toggleFullscreen}>{fullscreen?'Exit fullscreen':'Fullscreen'}</button>}</div>
