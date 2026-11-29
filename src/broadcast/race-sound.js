@@ -6,7 +6,7 @@ export function getRaceAudioContext(){
 }
 export function playRaceEffect(ctx,kind){
   if(!ctx||ctx.state!=='running')return;
-  if(!activeNodes.has(ctx)){activeNodes.set(ctx,new Set());raceAudio.registerStop(()=>stopRaceEffects(ctx));}
+  if(!activeNodes.has(ctx)){activeNodes.set(ctx,new Set());raceAudio.registerStop(()=>stopRaceEffects(ctx),ctx);}
   const nodes=activeNodes.get(ctx);
   const noise=(time,duration,level,frequency)=>{
     const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*duration),ctx.sampleRate),data=buffer.getChannelData(0);

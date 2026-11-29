@@ -121,7 +121,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   useEffect(()=>{
     if(!soundOn){stopVoice();stopRaceEffects(audio.current.context);audio.current.mix?.stop();return;}
     prepareAudio();
-  },[soundOn,audioState.status]);
+  },[soundOn,audioState.status,audioState.generation]);
   useEffect(()=>()=>{stopVoice();stopRaceEffects(audio.current.context);audio.current.mix?.dispose();audio.current.mix=null;},[]);
   useEffect(()=>{
     if(viewMode==='board'){setViewStatus('board');return;}

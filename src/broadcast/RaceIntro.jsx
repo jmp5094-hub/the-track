@@ -50,7 +50,7 @@ export function RaceIntro({raceId,condition='sunny',startTime,clock=Date.now,con
     const hide=()=>{if(document.visibilityState!=='visible')stop();};document.addEventListener('visibilitychange',hide);
     timer=requestAnimationFrame(draw);
     return()=>{disposed=true;cancelAnimationFrame(timer);stop();document.removeEventListener('visibilitychange',hide);};
-  },[raceId,condition]);
+  },[raceId,condition,audioState.generation]);
   if(!view?.active)return null;
   return <div className="race-intro" data-countdown-seconds={view.seconds}>
     <span className="race-intro-label">At the gate {showCountdown&&<b>{view.seconds}s</b>}</span>

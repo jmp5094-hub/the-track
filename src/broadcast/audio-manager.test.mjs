@@ -19,6 +19,7 @@ class Context {
   addEventListener(_,fn){this.listeners.push(fn);}
   transition(state){this.state=state;this.listeners.forEach(fn=>fn());}
   resume(){this.resumeCalls++;if(this.blocked)return Promise.reject(Error('Gesture required'));this.transition('running');return Promise.resolve();}
+  close(){this.transition('closed');return Promise.resolve();}
 }
 function setup({values={},load=async()=>({duration:20}),create}={}){
   const data=new Map(Object.entries(values)),contexts=[];let visible=true;
@@ -34,8 +35,8 @@ test('saved on means Enable sound until a real resume succeeds; one tap unlocks 
   m.resume();await tick();assert.equal(contexts.length,1);assert.equal(contexts[0].resumeCalls,1);
 });
 test('blocked and interrupted sessions retry on one tap without first disabling the preference',async()=>{
-  const {manager:m,contexts}=setup();const ctx=m.getContext();ctx.blocked=true;
-  m.setEnabled(true);await tick();assert.equal(m.getSnapshot().status,'locked');
+  const {manager:m,contexts}=setup({values:{tt_sound:'1'}});const ctx=m.getContext();ctx.blocked=true;
+  m.resume();await tick();assert.equal(m.getSnapshot().status,'locked');
   ctx.blocked=false;m.toggle();await tick();assert.equal(m.getSnapshot().status,'on');
   ctx.transition('interrupted');assert.equal(m.getSnapshot().status,'interrupted');
   m.toggle();await tick();assert.equal(m.getSnapshot().enabled,true);assert.equal(m.getSnapshot().status,'on');assert.equal(contexts.length,1);
@@ -91,4 +92,38 @@ test('all subscribers see the same state, storage changes and unsubscribe cleanu
 test('storage failure and unavailable Web Audio produce a usable retry state',()=>{
   const m=createAudioManager({storage:{getItem(){throw Error();},setItem(){throw Error();}},createContext:()=>null,loadBuffer:async()=>null});
   assert.equal(m.getSnapshot().status,'off');m.setEnabled(true);assert.equal(m.getSnapshot().status,'unavailable');
+});
+test('each host start replaces the previous output synchronously and preserves the mix',async()=>{
+  const {manager:m,contexts}=setup();m.setEnabled(true);await tick();m.setMix('trackside');m.setMusicLevel(.2);
+  const previous=m.getContext(),oldOutput=m.output('voice');m.playVoice({duration:4});const caller=previous.sources.at(-1);
+  const first=m.getSnapshot().generation;m.restart();
+  assert.equal(previous.state,'closed');assert.equal(caller.stopped,true);
+  assert.equal(contexts[1].resumeCalls,1,'unlock happens in the same Start gesture');
+  await tick();assert.equal(m.getSnapshot().status,'on');assert.ok(m.getSnapshot().generation>first);
+  assert.notEqual(m.output('voice'),oldOutput);assert.equal(m.getSnapshot().mix,'trackside');assert.equal(m.getSnapshot().musicLevel,.2);
+  assert.ok(m.playVoice({duration:4}));assert.equal(contexts[1].sources.at(-1).connections[0],m.output('voice'));
+});
+test('off/on replaces even a context still reporting running; a muted start stays muted',async()=>{
+  const {manager:m,contexts}=setup();m.setEnabled(true);await tick();const previous=m.getContext();
+  m.toggle();m.restart();assert.equal(contexts.length,1);assert.equal(m.getSnapshot().status,'off');
+  m.toggle();await tick();assert.equal(previous.state,'closed');assert.equal(contexts.length,2);assert.equal(m.getSnapshot().status,'on');
+});
+test('retired context callbacks and pending failures cannot poison the new race',async()=>{
+  const pending=[];const {manager:m,contexts}=setup({load:(ctx,file)=>new Promise((resolve,reject)=>pending.push({ctx,file,resolve,reject}))});
+  m.setEnabled(true);const previous=m.getContext();m.restart();const current=m.getContext(),newAnnouncer=m.load('announcer');
+  const active=pending.filter(p=>p.ctx===current);pending.filter(p=>p.ctx===previous).forEach(p=>p.reject(Error('Old decode cancelled')));await tick();
+  assert.equal(m.load('announcer'),newAnnouncer);assert.equal(m.getSnapshot().status,'loading');
+  active.forEach(p=>p.resolve({duration:4}));await tick();assert.equal(m.getSnapshot().status,'on');
+  m.playVoice({duration:4});const voice=current.sources.at(-1);previous.transition('closed');
+  assert.equal(voice.stopped,false);assert.equal(m.getSnapshot().status,'on');assert.equal(contexts.length,2);
+});
+test('retired decode success cannot mark the new caller ready before its own load',async()=>{
+  const pending=[];const {manager:m}=setup({load:ctx=>new Promise(resolve=>pending.push({ctx,resolve}))});
+  m.setEnabled(true);const previous=m.getContext();m.restart();pending.filter(p=>p.ctx===previous).forEach(p=>p.resolve({duration:4}));await tick();
+  assert.equal(m.getSnapshot().voiceReady,false);pending.filter(p=>p.ctx!==previous).forEach(p=>p.resolve({duration:4}));await tick();assert.equal(m.getSnapshot().voiceReady,true);
+});
+test('context-owned effect cleanup is released after a restart; site cleanup stays registered',async()=>{
+  const {manager:m}=setup();m.setEnabled(true);await tick();let effects=0,site=0;
+  m.registerStop(()=>effects++,m.getContext());m.registerStop(()=>site++);m.restart();await tick();m.setEnabled(false);
+  assert.equal(effects,1);assert.equal(site,2);
 });

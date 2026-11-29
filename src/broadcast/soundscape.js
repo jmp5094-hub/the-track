@@ -16,7 +16,7 @@ export function createRaceSoundscape(ctx){
     for(const {source,gain} of loops.values()){try{source.stop();}catch{}source.disconnect();gain.disconnect();}loops.clear();
     for(const source of shots){try{source.stop();}catch{}}shots.clear();wasActive=false;
   };
-  const unregister=raceAudio.registerStop(stop);
+  const unregister=raceAudio.registerStop(stop,ctx);
   function sync(frame,options,speed=1){
     if(disposed)return;
     plan=raceAudioPlan(frame,options);

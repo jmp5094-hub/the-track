@@ -2023,6 +2023,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,ini
 
   const startRace=async()=>{
     if(!confirmPrivateStart(race))return;
+    raceAudio.restart();
     try{await raceStore.privateRace(user,race.code,'start');onUpdate();}catch(e){showFlash(e.message,false);}
   };
 
