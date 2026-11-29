@@ -46,18 +46,17 @@ function NightTickets({api,code,refresh,onError}){
   return <section className="night-tickets" aria-label="Private race prize tickets"><h2>Prize tickets</h2>{rounds.flatMap(race=>Object.entries(race.memberResults||{}).filter(([,r])=>r.payout>0).map(([name,result])=>{const receipt=race.redemptions?.[name];return <article className={'night-prize'+(receipt?' is-redeemed':'')} key={race.code+name} aria-label={`${receipt?'Redeemed ticket':'Prize ticket'} for ${name}, race ${race.roundNumber}`}><p className="track-kicker">Race {race.roundNumber} · {race.name}</p><strong>{name}</strong><p>{horseLabel(race.winner,race.horses?.[race.winner])}</p>{receipt?<p>✓ Redeemed · {new Date(receipt.redeemedAt).toLocaleString()}</p>:<><b className="night-prize-amount">{number(result.payout)}</b><p>Show this winning ticket to the host to collect your prize.</p><button className="track-primary" disabled={busy} onClick={()=>redeem(race,name)}>Mark redeemed</button></>}</article>;}))}{!rounds.some(r=>Object.values(r.memberResults||{}).some(p=>p.payout>0))&&<p>No winning tickets on this page yet.</p>}{before&&<button className="track-secondary" onClick={()=>load(true)}>Earlier races</button>}</section>;
 }
 function NightRace({race,night,display=false,host=false,api,onSettled,onError}){
-  const [stage,setStage]=useState('live'),control=useRef({time:0,paused:false,speed:1,version:0}),settling=useRef(false);
+  const [finished,setFinished]=useState(false),settling=useRef(false);
   const history=useMemo(()=>Number.isFinite(race.seed)?({...simulateRaceWithHistory(race.raceType,race.condition,race.seed,race.engineVersion),openingSeconds:openingSeconds(race)}):null,[race.seed,race.raceType,race.condition,race.engineVersion,race.openingSeconds]);
   const synthetic=useMemo(()=>({id:'private_'+race.code,_privateCode:race.code,name:race.name,type:race.raceType,condition:race.condition}),[race.code,race.name,race.raceType,race.condition]);
   const completed=useCallback(async()=>{
-    if(host){if(stage==='live'){control.current={time:raceTimeline(history).winningRollAt/1000-.15,paused:false,speed:1,version:1};setStage('replay');}else setStage('result');return;}
-    setStage('result');if(display||race.finished||race.spectating||settling.current)return;settling.current=true;
+    setFinished(true);if(host||display||race.finished||race.spectating||settling.current)return;settling.current=true;
     try{const data=await api.raceNightAction(night.code,'settle',{roundNumber:race.roundNumber});onSettled(data);}catch(e){onError(e.message);}finally{settling.current=false;}
-  },[host,display,stage,history,api,night.code,race.roundNumber,race.finished,race.spectating,onSettled,onError]);
+  },[host,display,api,night.code,race.roundNumber,race.finished,race.spectating,onSettled,onError]);
   const late=history&&privateRaceNow()>privateStartAt(race)+raceTimeline(history).duration+25000;
-  if(stage==='result'||late||(!host&&race.finished))return <PrivateCelebration display={host||display} race={{...race,winner:race.winner??history?.winner}} result={host||display?undefined:race.memberResults?.[race.viewerName]}/>;
+  if(finished||late||(!host&&race.finished))return <PrivateCelebration display={host||display} race={{...race,winner:race.winner??history?.winner}} result={host||display?undefined:race.memberResults?.[race.viewerName]}/>;
   if(!history)return <PrivateGate race={race} host={host}/>;
-  return <Broadcast key={race.code+stage} race={synthetic} history={history} names={race.horses} clock={privateRaceNow} startTime={privateStartAt(race)} replay={stage==='replay'} controlRef={stage==='replay'?control:undefined} onFinish={completed} silent={!host} presentation={host?'host':'guest'} privateTicket={host||display?null:{bets:race.members?.[race.viewerName]?.bets||{},ownedHorseId:race.auction?.ownHorseId}} nightMode/>;
+  return <Broadcast key={race.code} race={synthetic} history={history} names={race.horses} clock={privateRaceNow} startTime={privateStartAt(race)} onFinish={completed} silent={!host} presentation={host?'host':'guest'} privateTicket={host||display?null:{bets:race.members?.[race.viewerName]?.bets||{},ownedHorseId:race.auction?.ownHorseId}} nightMode/>;
 }
 function HostNightRoom({race,night,api,accept,onError,error,pending,act,makeHorses,qa,refresh}){
   const [panel,setPanel]=useState(null),[tab,setTab]=useState('players'),[notice,setNotice]=useState('');
