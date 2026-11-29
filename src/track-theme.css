@@ -94,6 +94,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible {o
 .track-private-list-note{color:var(--track-muted);font-size:12px;line-height:1.5;margin:0 0 14px}
 .track-private-join{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:360px;margin:8px auto 16px}
 .track-private-join input,.track-private-join button{width:100%;min-width:0;min-height:48px}
+.track-prize-filter{display:flex;align-items:center;gap:10px;margin-bottom:20px;font-size:13px;color:var(--track-muted);min-height:44px}
+.track-prize-filter input{width:18px;height:18px;accent-color:var(--track-gold,#e4c48b)}
+.track-prize-race{margin-bottom:24px}
+.track-prize-race h3,.track-prize-tickets h3{margin:0 0 8px;font-size:16px;overflow-wrap:anywhere}
+.track-prize-tickets{margin:12px 0 20px}
+.track-prize-ticket{padding:16px;border:1px solid #e4c48b66;border-radius:12px;background:#e4c48b0a;margin-top:10px}
+.track-prize-ticket-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.track-prize-ticket-heading strong{overflow-wrap:anywhere;min-width:0}
+.track-prize-ticket-heading span{font-size:12px;color:#e4c48b}
+.track-prize-amount{font-size:24px;color:#e4c48b;margin-top:14px;font-weight:700}
+.track-prize-amount span{font-size:12px;font-weight:400}
+.track-prize-ticket p{font-size:12px;line-height:1.5;color:var(--track-muted);margin:10px 0}
+.track-prize-ticket button{width:100%;min-height:44px;margin-top:4px}
+.track-prize-ticket button:disabled{opacity:.6;cursor:wait}
+.track-prize-ticket.is-redeemed{border-color:#97bd8833;background:#97bd8807}
+.track-prize-ticket.is-redeemed .track-prize-ticket-heading span,.track-prize-success{color:#97bd88}
+.track-prize-error{color:#d48d80}
+.track-prize-payout{width:100%;max-width:480px}
 @media(max-width:540px){
   .track-private-overlay{padding:12px}
   .track-private-panel{padding:20px 16px;max-height:calc(100dvh - 24px)}

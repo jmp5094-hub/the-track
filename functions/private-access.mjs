@@ -23,6 +23,11 @@ export function privateRoomView(race,uid,now=Date.now()) {
       .filter(([name])=>isHost||race.members?.[name]?.uid===uid)
       .map(([name,result])=>[name,pick(result,RESULT_FIELDS)]));
   }
+  if(race.redemptions) {
+    view.redemptions=Object.fromEntries(Object.entries(race.redemptions)
+      .filter(([name])=>isHost||race.members?.[name]?.uid===uid)
+      .map(([name,receipt])=>[name,pick(receipt,['redeemedAt','redeemedByRole'])]));
+  }
   // Preserve the existing reveal time, but withhold the aggregate on the server
   // instead of sending it to a guest and hiding it with a CSS blur.
   if(isHost||race.finished||(race.started&&Number.isFinite(race.startedAt)&&now>=privateStartAt(race)-10000)) {

@@ -1704,12 +1704,13 @@ function genRaceCode() {
 }
 
 function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
-  const [tab,      setTab]    = useState("browse"); // browse | create | join | room
+  const [tab,      setTab]    = useState("browse"); // browse | create | join | room | tickets
   const [code,     setCode]   = useState("");
   const [joinCode, setJoinCode]= useState("");
   const [joining, setJoining] = useState(false);
   const joiningRef = useRef(false);
   const [openedRace, setOpenedRace] = useState(null);
+  const [showRedeemed,setShowRedeemed]=useState(false);
   const [raceName, setRaceName]= useState("");
   const [raceType, setRaceType]= useState("standard");
   const [selCond,  setSelCond]  = useState("sunny");
@@ -1727,7 +1728,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
       try{
         const {races}=await raceStore.readPrivateRooms();
         if(cancelled||auth.currentUser?.uid!==user.uid)return;
-        savePrivateRaces(races,user.uid);setAllRaces(races);setRoomNow(privateRaceNow());setRoomsLoaded(true);
+        savePrivateRaces(races,user.uid);setAllRaces(getPrivateRaces());setRoomNow(privateRaceNow());setRoomsLoaded(true);
       }catch(e){if(!cancelled){setFlash({msg:'Private races could not be loaded. Retrying…',ok:false});}}
       finally{loading=false;if(!cancelled)timer=setTimeout(load,2000);}
     };
@@ -1737,7 +1738,9 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   },[user.uid,refresh]);
   const myRaces=roomsLoaded?visiblePrivateRooms(allRaces,roomNow):[];
   const currentRoom=openedRace&&(allRaces[openedRace.code]||openedRace);
-  const tick = ()=>setRefresh(r=>r+1);
+  const ticketRaces=Object.values(allRaces).filter(race=>race.finished&&Object.entries(race.memberResults||{}).some(([name,result])=>result.payout>0&&(showRedeemed||!race.redemptions?.[name])))
+    .sort((a,b)=>(b.finishedAt||0)-(a.finishedAt||0));
+  const tick = race=>{if(race?.code)setAllRaces(getPrivateRaces());setRefresh(r=>r+1);};
 
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),3000);};
 
@@ -1796,7 +1799,21 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
           {tabS("create","Create","➕")}
           {tabS("join","Join","🔑")}
           {tabS("browse","Races","🏇")}
+          {tabS("tickets","Tickets","🎟")}
         </nav>
+
+        {tab==="tickets"&&(
+          <section aria-label="Private prize tickets">
+            <p className="track-private-list-note">Winning tickets stay here until redeemed, even after the race leaves the list.</p>
+            <label className="track-prize-filter"><input type="checkbox" checked={showRedeemed} onChange={e=>setShowRedeemed(e.target.checked)}/> Show redeemed tickets</label>
+            {!roomsLoaded?<p>Loading your tickets…</p>:ticketRaces.length===0?<p>{showRedeemed?'No winning prize tickets yet.':'No unredeemed prize tickets.'}</p>:ticketRaces.map(race=>(
+              <section className="track-prize-race" key={race.code} aria-label={race.name}>
+                <h3>{race.name}</h3><p className="track-private-list-note">Race {race.code}</p>
+                <PrivatePrizeTickets race={race} user={user} onUpdate={tick}/>
+              </section>
+            ))}
+          </section>
+        )}
 
         {tab==="room"&&currentRoom&&(
           <section aria-label="Joined private race">
@@ -2108,6 +2125,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
       )}
 
       {/* My bets */}
+      {race.finished&&<PrivatePrizeTickets race={race} user={user} onUpdate={onUpdate}/>}
       {race.finished&&<button className="track-primary" onClick={()=>onLaunch(race)}>View private race result</button>}
       {!race.started&&(
         <div>
@@ -4311,9 +4329,62 @@ function UnifiedRaceScreen({ race, user, bets, auctionOwners, onRaceEnd, isRepla
 
 
 // ─── PRIVATE RACE PAYOUT SCREEN ──────────────────────────────────────────────
+function PrivatePrizeTickets({race,user,onUpdate}) {
+  const [pending,setPending]=useState(null),pendingRef=useRef(false);
+  const [notice,setNotice]=useState(null);
+  const tickets=Object.entries(race.memberResults||{}).filter(([,result])=>result.payout>0);
+  const redeem=async name=>{
+    if(pendingRef.current||race.redemptions?.[name])return;
+    if(!window.confirm(`Mark ${name}'s ticket for ${race.name} as redeemed?\n\nConfirm only after the prize has been collected. This cannot be undone.`))return;
+    pendingRef.current=true;setPending(name);setNotice(null);
+    try{
+      const result=await raceStore.privateRace(user,race.code,'redeem',{memberName:name});
+      if(auth.currentUser?.uid!==user.uid)return;
+      savePrivateRaces({...getPrivateRaces(),[race.code]:result.race},user.uid);
+      onUpdate(getPrivateRaces()[race.code]);
+      setNotice({ok:true,text:result.alreadyRedeemed?'This ticket was already redeemed.':'Ticket marked redeemed.'});
+    }catch(error){setNotice({ok:false,text:error.message||'Could not save redemption. Please try again.'});}
+    finally{pendingRef.current=false;setPending(null);}
+  };
+  if(!race.finished||tickets.length===0)return null;
+  return <section className="track-prize-tickets" aria-label="Prize redemption">
+    <h3>{race.isHost?'Winning prize tickets':'Your winning ticket'}</h3>
+    {notice&&<p role={notice.ok?'status':'alert'} className={notice.ok?'track-prize-success':'track-prize-error'}>{notice.text}</p>}
+    {tickets.map(([name,result])=>{
+      const receipt=race.redemptions?.[name];
+      return <article className={`track-prize-ticket${receipt?' is-redeemed':''}`} key={name} aria-label={`${receipt?'Redeemed ticket':'Prize ticket'} for ${name}`}>
+        <div className="track-prize-ticket-heading"><strong>{name}{name===race.viewerName?' (you)':''}</strong><span>{receipt?'✓ Redeemed':'Ready to collect'}</span></div>
+        {receipt?<p>Prize collected · {new Date(receipt.redeemedAt).toLocaleString()} · confirmed by {receipt.redeemedByRole==='host'?'host':'player'}</p>:<>
+          <div className="track-prize-amount">{fmt2(result.payout)} <span>play-money credits</span></div>
+          <p>Show this winning ticket to the host to collect your prize.</p>
+          <button className="track-primary" disabled={pending!==null} onClick={()=>redeem(name)}>{pending===name?'Saving…':'Mark redeemed'}</button>
+        </>}
+      </article>;
+    })}
+  </section>;
+}
+
 function PrivatePayoutScreen({ race, winner, user, onLobby }) {
   const [replaying,setReplaying]=useState(false);
-  const pr = getPrivateRaces()[race?._privateCode];
+  const code=race?._privateCode;
+  const [pr,setPrivateRoom]=useState(()=>getPrivateRaces()[code]);
+  const [refreshError,setRefreshError]=useState(false);
+  useEffect(()=>{
+    let cancelled=false,loading=false,timer;
+    const load=async()=>{
+      if(cancelled||loading)return;
+      clearTimeout(timer);loading=true;
+      try{
+        const {races}=await raceStore.readPrivateRooms();
+        if(cancelled||auth.currentUser?.uid!==user.uid)return;
+        savePrivateRaces(races,user.uid);setPrivateRoom(getPrivateRaces()[code]);setRefreshError(false);
+      }catch(error){if(!cancelled)setRefreshError(true);}
+      finally{loading=false;if(!cancelled)timer=setTimeout(load,2000);}
+    };
+    const resume=()=>{if(document.visibilityState==='visible')load();};
+    load();document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',resume);
+    return()=>{cancelled=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',resume);};
+  },[code,user.uid]);
   if(!pr) return <div style={{color:"#fff",padding:40,textAlign:"center"}}>Race data not found.<br/><button onClick={onLobby} style={{marginTop:20,padding:"10px 20px",background:"#e5b678",border:"none",borderRadius:8,cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700}}>LOBBY</button></div>;
 
   const rt       = RACE_TYPES[pr.raceType]||RACE_TYPES.standard;
@@ -4354,6 +4425,11 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
             {myResult.pot>0&&<div style={{color:"#c4cbb7",marginTop:6,fontSize:13}}>${fmt2(myResult.pot)} wagered · no return</div>}
           </>
         )}
+      </div>
+
+      <div className="track-prize-payout">
+        {refreshError&&<p role="status">Reconnecting to update ticket status…</p>}
+        <PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/>
       </div>
 
       {/* Full member breakdown */}

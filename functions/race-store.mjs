@@ -110,7 +110,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
     });
   }
   async function privateRace(user,code,action,payload={}){
-    if(!user?.uid||!['create','join','confirm','start','settle'].includes(action))throw Error('Invalid private race request');
+    if(!user?.uid||!['create','join','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
     return transact(async tx=>{
       const pr=ref('global','privateRaces'),ur=ref('users',user.uid),br=ref('bets',user.uid),hr=ref('history',user.uid);
       const [ps,us,bs,hs]=await Promise.all([tx.get(pr),tx.get(ur),tx.get(br),tx.get(hr)]);
@@ -125,6 +125,18 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           if(!memberName&&Object.hasOwn(race.members,user.username))throw Error('This name is already in use in the private race');
           race.members[user.username]??={uid:user.uid,bets:{},confirmed:false,joinedAt:clock()};
         } else if(!memberName&&privateHostUid(race)!==user.uid)throw Object.assign(Error('Private race access denied'),{code:'permission-denied'});
+        if(action==='redeem'){
+          const isHost=privateHostUid(race)===user.uid;
+          const targetName=payload?.memberName??memberName;
+          if(typeof targetName!=='string'||!Object.hasOwn(race.members,targetName))throw Object.assign(Error('Ticket not found'),{code:'not-found'});
+          if(!isHost&&race.members[targetName].uid!==user.uid)throw Object.assign(Error('Only the host or ticket owner can redeem this ticket'),{code:'permission-denied'});
+          const result=race.memberResults?.[targetName];
+          if(!race.finished||!Number.isFinite(result?.payout)||result.payout<=0)throw Object.assign(Error('Only a finished winning ticket can be redeemed'),{code:'failed-precondition'});
+          if(Object.hasOwn(race.redemptions||{},targetName))return {race,balance,alreadyRedeemed:true};
+          race.redemptions={...race.redemptions,[targetName]:{redeemedAt:clock(),redeemedByUid:user.uid,redeemedByRole:isHost?'host':'player'}};
+          tx.set(pr,{races:{...all,[code]:race}});
+          return {race,balance,alreadyRedeemed:false};
+        }
         if(action==='confirm'){
           if(race.started||race.members[user.username]?.uid!==user.uid)throw Error('Betting has closed');
           const ticket=cleanTicket(payload),me=race.members[user.username];balance=money(balance-ticket.pot+(me.debited?me.pot||0:0));

@@ -15,7 +15,7 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
     },
     async act(request) {
       const uid=requireUid(request),{code,action}=request.data||{};
-      if(typeof code!=='string'||!/^[A-Z2-9]{6}$/.test(code)||!['create','join','confirm','start','settle'].includes(action))fail('invalid-argument','Invalid private race request');
+      if(typeof code!=='string'||!/^[A-Z2-9]{6}$/.test(code)||!['create','join','confirm','start','settle','redeem'].includes(action))fail('invalid-argument','Invalid private race request');
       const profile=await db.doc('users/'+uid).get(),username=profile.data()?.username;
       if(!profile.exists||typeof username!=='string'||!username.trim()||['__proto__','constructor','prototype'].includes(username))fail('failed-precondition','Account profile unavailable');
       let payload=request.data?.payload||{};
@@ -28,7 +28,7 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
       try {
         const result=await store.privateRace({uid,username},code,action,payload);
         const serverNow=clock();
-        return {serverNow,balance:result.balance,race:privateRoomView(result.race,uid,serverNow)};
+        return {serverNow,balance:result.balance,race:privateRoomView(result.race,uid,serverNow),...(action==='redeem'?{alreadyRedeemed:result.alreadyRedeemed}:{})};
       } catch(error) {
         fail(error.code||'failed-precondition',error.message||'Private race request failed');
       }
