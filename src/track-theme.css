@@ -92,6 +92,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible {o
 .track-private-overlay{padding:20px}
 .track-private-panel{width:100%;min-width:0;max-width:600px;padding:28px;max-height:calc(100dvh - 40px);overflow:auto}
 .track-private-list-note{color:var(--track-muted);font-size:12px;line-height:1.5;margin:0 0 14px}
+.track-private-money-note{color:#e4c48b;font-size:12px;line-height:1.5;letter-spacing:0;margin:8px 0 14px;max-width:480px}
 .track-private-join{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:360px;margin:8px auto 16px}
 .track-private-join input,.track-private-join button{width:100%;min-width:0;min-height:48px}
 .track-prize-filter{display:flex;align-items:center;gap:10px;margin-bottom:20px;font-size:13px;color:var(--track-muted);min-height:44px}

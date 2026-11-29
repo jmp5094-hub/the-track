@@ -1698,6 +1698,7 @@ function ProfilePanel({ user, schedule, auctionSchedule, now, onClose, onGoToRac
 
 
 // ─── PRIVATE RACES ────────────────────────────────────────────────────────────
+const PRIVATE_MONEY_NOTICE='Play money only. Your bank balance is never used or changed.';
 function genRaceCode() {
   const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   return Array.from({length:6},()=>chars[Math.floor(Math.random()*chars.length)]).join("");
@@ -1789,6 +1790,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
           <div>
             <h2 id="track-private-title" style={{fontFamily:"var(--track-label)",color:"#adbba2",fontSize:18,letterSpacing:3,textShadow:"none"}}>🔒 PRIVATE RACES</h2>
             <div style={{color:"#c4cbb7",fontSize:11,marginTop:2}}>Host or join a private race with friends</div>
+            <p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
           </div>
           <button onClick={onClose} style={{background:"none",border:"none",color:"#c4cbb7",fontSize:24,cursor:"pointer"}}>✕</button>
         </div>
@@ -1978,7 +1980,8 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
         <div style={{textAlign:"center",marginBottom:16}}>
           <div style={{fontSize:24,marginBottom:4}}>{rt.icon}</div>
           <div style={{fontFamily:"var(--track-label)",color:"#fff",fontSize:15,letterSpacing:2}}>{race.name}</div>
-          <div style={{color:"#adbba2",fontSize:11,letterSpacing:2,marginTop:2}}>PRIVATE RACE · BETS CLOSED</div>
+          <div style={{color:"#adbba2",fontSize:11,letterSpacing:2,marginTop:2}}>PRIVATE PLAY MONEY · BETS CLOSED</div>
+          <p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
         </div>
 
         {/* Countdown ring */}
@@ -2023,11 +2026,11 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
                     <div style={{width:30,height:30,borderRadius:"50%",background:`${h.color}18`,border:`2px solid ${h.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
                     <div style={{flex:1}}>
                       <div style={{color:h.color,fontWeight:700,fontSize:13}}>{rank} {name}</div>
-                      {isHost&&<div style={{color:"#c4cbb7",fontSize:10,marginTop:1}}>${fmt2(totalOnHorse)} bet total</div>}
+                      {isHost&&<div style={{color:"#c4cbb7",fontSize:10,marginTop:1}}>{fmt2(totalOnHorse)} credits bet total</div>}
                     </div>
                     <div style={{textAlign:"right"}}>
                       <div style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:16,fontWeight:900,textShadow:"none"}}>{odds?`${odds.toFixed(2)}x`:"—"}</div>
-                      {myBetAmt>0&&<div style={{color:"#e5b678",fontSize:10,marginTop:1}}>you: ${fmt2(myBetAmt)}</div>}
+                      {myBetAmt>0&&<div style={{color:"#e5b678",fontSize:10,marginTop:1}}>you: {fmt2(myBetAmt)} credits</div>}
                     </div>
                   </div>
                   <div style={{height:3,background:"rgba(255,255,255,0.04)",borderRadius:2,marginTop:2,overflow:"hidden"}}>
@@ -2040,7 +2043,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
           {/* Pool total */}
           <div style={{marginTop:10,padding:"8px 12px",background:"rgba(255,255,255,0.03)",border:"1px solid #ffffff0d",borderRadius:8,display:"flex",justifyContent:"space-between"}}>
             <span style={{color:"#c4cbb7",fontSize:11}}>Total pool</span>
-            <span style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:13}}>{totalPool===undefined?'Hidden until release':'$'+fmt2(totalPool)}</span>
+            <span style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:13}}>{totalPool===undefined?'Hidden until release':fmt2(totalPool)+' credits'}</span>
           </div>
         </div>
       </div>
@@ -2108,7 +2111,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
         <div style={{marginBottom:12,padding:"12px",background:"rgba(228,196,139,0.04)",border:"1px solid #e4c48b22",borderRadius:10}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
             <span style={{color:"#e4c48b",fontSize:10,letterSpacing:2}}>👑 LIVE ODDS</span>
-            <span style={{color:"#c4cbb7",fontSize:10}}>${fmt2(race.oddsView?.totalPool||0)} pool</span>
+            <span style={{color:"#c4cbb7",fontSize:10}}>{fmt2(race.oddsView?.totalPool||0)} credits in pool</span>
           </div>
           {liveOdds.map(({h,name,odds,totalOnHorse},i)=>{
             const rank=i===0?"🥇":i===1?"🥈":i===2?"🥉":"";
@@ -2116,7 +2119,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
               <div key={h.id} style={{display:"flex",alignItems:"center",gap:8,padding:"7px 10px",marginBottom:4,background:`${h.color}0a`,border:`1px solid ${h.color}22`,borderRadius:8}}>
                 <div style={{width:8,height:8,borderRadius:"50%",background:h.color,flexShrink:0}}/>
                 <span style={{flex:1,color:h.color,fontWeight:700,fontSize:12}}>{rank} {name}</span>
-                <span style={{color:"#c4cbb7",fontSize:11,marginRight:8}}>${fmt2(totalOnHorse)} on</span>
+                <span style={{color:"#c4cbb7",fontSize:11,marginRight:8}}>{fmt2(totalOnHorse)} credits</span>
                 <span style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:14,fontWeight:900}}>{odds?`${odds.toFixed(2)}x`:"—"}</span>
               </div>
             );
@@ -2137,7 +2140,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
                 </button>
               ):(
                 <div style={{flex:1,padding:"10px",borderRadius:9,background:"rgba(151,189,136,0.07)",border:"1px solid #97bd8833",textAlign:"center"}}>
-                  <span style={{color:"#97bd88",fontWeight:700,fontSize:12}}>✓ Bets Confirmed — ${fmt2(Object.values(myBets).reduce((s,v)=>s+(parseFloat(v)||0),0))}</span>
+                  <span style={{color:"#97bd88",fontWeight:700,fontSize:12}}>✓ Bets Confirmed · {fmt2(Object.values(myBets).reduce((s,v)=>s+(parseFloat(v)||0),0))} credits</span>
                   <button onClick={()=>{setBetting(true);}} style={{marginLeft:10,background:"none",border:"1px solid #ffffff22",borderRadius:5,color:"#c4cbb7",padding:"2px 8px",cursor:"pointer",fontSize:10}}>Edit</button>
                 </div>
               )}
@@ -2150,7 +2153,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
           )}
           {betting&&(
             <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid #ffffff0d",borderRadius:10,padding:"12px"}}>
-              <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:8}}>PLACE YOUR BETS {race.started?"(RACE STARTED — BETS CLOSED)":""}</div>
+              <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:8}}>PLACE YOUR BETS · PLAY-MONEY CREDITS</div>
               {HORSES.map((h,i)=>{
                 const name=race.horses?.[i]||h.name;
                 const val=localBets[h.id]||"";
@@ -2159,9 +2162,8 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
                     <div style={{width:8,height:8,borderRadius:"50%",background:h.color,flexShrink:0}}/>
                     <span style={{flex:1,color:h.color,fontWeight:600,fontSize:13}}>{name}</span>
                     <div style={{position:"relative"}}>
-                      <span style={{position:"absolute",left:8,top:"50%",transform:"translateY(-50%)",color:"#e4c48b",fontSize:12,pointerEvents:"none"}}>$</span>
-                      <input type="number" min="0" placeholder="0" value={val} onChange={e=>saveBet(h.id,e.target.value)}
-                        style={{width:80,padding:"6px 6px 6px 18px",background:"rgba(255,255,255,0.07)",border:"1px solid #ffffff18",borderRadius:6,color:"#fff",fontSize:16,outline:"none"}}/>
+                      <input aria-label={`${name} play-money credits`} type="number" min="0" step="0.01" placeholder="0" value={val} onChange={e=>saveBet(h.id,e.target.value)}
+                        style={{width:80,padding:"6px",background:"rgba(255,255,255,0.07)",border:"1px solid #ffffff18",borderRadius:6,color:"#fff",fontSize:16,outline:"none"}}/>
                     </div>
                   </div>
                 );
@@ -4399,14 +4401,15 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
     <div style={{minHeight:"100vh",background:"var(--track-bg)",display:"flex",flexDirection:"column",alignItems:"center",padding:"72px 16px 60px",overflowY:"auto"}}>
       <Confetti/>
       {/* Race label */}
-      <div style={{color:"#c4cbb7",fontSize:11,letterSpacing:3,marginBottom:8}}>{rt.icon} {pr.name.toUpperCase()} · PRIVATE RACE</div>
+      <div style={{color:"#c4cbb7",fontSize:11,letterSpacing:3,marginBottom:8}}>{rt.icon} {pr.name.toUpperCase()} · PRIVATE PLAY MONEY</div>
+      <p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
 
       {/* Winner banner */}
       <div style={{textAlign:"center",marginBottom:28,padding:"24px 40px",borderRadius:18,background:`${winnerH.color}0c`,border:`2px solid ${winnerH.color}55`,boxShadow:"none",width:"100%",maxWidth:480}}>
         <div style={{fontSize:52,marginBottom:6}}>🏆</div>
         <div style={{fontFamily:"var(--track-label)",color:winnerH.color,fontSize:26,letterSpacing:3,textShadow:"none"}}>{wName}</div>
         <div style={{color:"#c4cbb7",letterSpacing:3,marginTop:4,fontSize:11}}>WINS THE RACE</div>
-        <div style={{marginTop:10,color:"#c4cbb7",fontSize:12}}>Total pool: <span style={{color:"#e4c48b",fontFamily:"var(--track-label)"}}>${fmt2(totalPool)}</span></div>
+        <div style={{marginTop:10,color:"#c4cbb7",fontSize:12}}>Total pool: <span style={{color:"#e4c48b",fontFamily:"var(--track-label)"}}>{fmt2(totalPool)} credits</span></div>
       </div>
 
       {/* My result */}
@@ -4416,13 +4419,13 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
         {myResult.payout>0?(
           <>
             <div style={{fontFamily:"var(--track-label)",color:"#97bd88",fontSize:22,textShadow:"none"}}>YOU WON!</div>
-            <div style={{color:"#e4c48b",fontFamily:"var(--track-label)",fontSize:28,marginTop:6}}>+${fmt2(myResult.payout)}</div>
-            <div style={{color:"#c4cbb7",marginTop:4,fontSize:13}}>from ${fmt2(myResult.pot||0)} wagered</div>
+            <div style={{color:"#e4c48b",fontFamily:"var(--track-label)",fontSize:28,marginTop:6}}>{fmt2(myResult.payout)} credits</div>
+            <div style={{color:"#c4cbb7",marginTop:4,fontSize:13}}>from {fmt2(myResult.pot||0)} play-money credits entered</div>
           </>
         ):(
           <>
             <div style={{fontFamily:"var(--track-label)",color:"#d48d80",fontSize:18}}>{Object.keys(myResult.bets||{}).length===0?"NO BETS PLACED":"BETTER LUCK NEXT RACE"}</div>
-            {myResult.pot>0&&<div style={{color:"#c4cbb7",marginTop:6,fontSize:13}}>${fmt2(myResult.pot)} wagered · no return</div>}
+            {myResult.pot>0&&<div style={{color:"#c4cbb7",marginTop:6,fontSize:13}}>{fmt2(myResult.pot)} play-money credits entered · no return</div>}
           </>
         )}
       </div>
@@ -4447,7 +4450,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
               <div style={{flex:1}}>
                 <div style={{color:isMe?"#e5b678":"#fff",fontWeight:700,fontSize:13}}>{uname}{isMe?" (you)":""}{uname===pr.hostUsername?" ★":""}</div>
                 <div style={{color:"#c4cbb7",fontSize:11,marginTop:1}}>
-                  Wagered: <span style={{color:"#e4c48b"}}>${fmt2(mdata.pot||0)}</span>
+                  Entered: <span style={{color:"#e4c48b"}}>{fmt2(mdata.pot||0)} credits</span>
                   {Object.entries(mdata.bets||{}).length>0&&(
                     <span> · Backed: {Object.entries(mdata.bets||{}).map(([hid])=>pr.horses?.[parseInt(hid)]||HORSES[parseInt(hid)].name).join(", ")}</span>
                   )}
@@ -4455,7 +4458,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
               </div>
               <div style={{textAlign:"right",flexShrink:0}}>
                 {won?(
-                  <div style={{fontFamily:"var(--track-label)",color:"#97bd88",fontSize:15,fontWeight:700}}>+${fmt2(mdata.payout)}</div>
+                  <div style={{fontFamily:"var(--track-label)",color:"#97bd88",fontSize:13,fontWeight:700}}>{fmt2(mdata.payout)} credits</div>
                 ):(
                   <div style={{color:"#d48d80",fontSize:13}}>—</div>
                 )}
@@ -5174,7 +5177,7 @@ function App() {
       if(activePrivateRace){
         const result=await raceStore.privateRace(user,activePrivateRace,'settle');
         const local={...getPrivateRaces(),[activePrivateRace]:result.race};savePrivateRaces(local,user.uid);
-        setUser(u=>({...u,balance:result.balance}));setScreen('private-payout');return;
+        setScreen('private-payout');return;
       }
       const receipt=await raceStore.settleTicket(user,selectedRace);
       if(receipt){setWinner(receipt.winner);setBets(receipt.bets);setTotalPot(receipt.totalPot);setOdds(receipt.odds);setUser(u=>({...u,balance:receipt.balance}));setUserBets(receipt.confirmed);}

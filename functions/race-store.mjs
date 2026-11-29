@@ -9,9 +9,10 @@ export function cleanTicket(input) {
   for(const [key,value] of Object.entries(input||{})) {
     const amount=Number(value);
     if(!Number.isInteger(Number(key))||Number(key)<0||Number(key)>5||!Number.isFinite(amount)||amount<0)throw Error('Invalid ticket');
-    if(amount>0)bets[key]=money(amount);
+    if(amount>0){bets[key]=money(amount);if(!Number.isFinite(bets[key]))throw Error('Invalid ticket');}
   }
   const pot=money(Object.values(bets).reduce((a,b)=>a+b,0));
+  if(!Number.isFinite(pot))throw Error('Invalid ticket');
   if(!(pot>0))throw Error('Place at least one bet');
   return {bets,pot};
 }
@@ -20,8 +21,10 @@ export function priceTicket(bets,totalPot,betsPerHorse,winner){
   return {bets,totalPot,odds,winner,payout:money((Number(bets?.[winner])||0)*(odds[winner]||0))};
 }
 const data=s=>(typeof s.exists==='function'?s.exists():s.exists)?s.data():{};
+const requireBankRace=race=>{if(race?._privateCode||String(race?.id||'').startsWith('private_'))throw Error('Private races use separate play money');};
 export function createRaceStore({ref,transact},{clock=Date.now}={}) {
   async function confirmTicket(user,race,input){
+    requireBankRace(race);
     const ticket=cleanTicket(input);
     return transact(async tx=>{
       const ur=ref('users',user.uid),br=ref('bets',user.uid),pr=ref('global','racePots');
@@ -55,6 +58,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
     });
   }
   async function settleTicket(user,race){
+    requireBankRace(race);
     return transact(async tx=>{
       const ur=ref('users',user.uid),br=ref('bets',user.uid),hr=ref('history',user.uid);
       const [us,bs,hs,ps,rs]=await Promise.all([tx.get(ur),tx.get(br),tx.get(hr),tx.get(ref('global','racePots')),tx.get(ref('raceRolls',race.id))]);
@@ -112,12 +116,14 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
   async function privateRace(user,code,action,payload={}){
     if(!user?.uid||!['create','join','confirm','start','settle','redeem'].includes(action))throw Error('Invalid private race request');
     return transact(async tx=>{
-      const pr=ref('global','privateRaces'),ur=ref('users',user.uid),br=ref('bets',user.uid),hr=ref('history',user.uid);
-      const [ps,us,bs,hs]=await Promise.all([tx.get(pr),tx.get(ur),tx.get(br),tx.get(hr)]);
-      const all=data(ps).races||{},u=data(us),b=data(bs),h=data(hs);let race=all[code],balance=u.balance;
-      if(action==='create'){if(race)throw Error('Race code already exists');race={...payload,code,hostUid:user.uid,hostUsername:user.username,seed:privateSeed(code),engineVersion:ENGINE_VERSION,members:{[user.username]:{uid:user.uid,bets:{},confirmed:false,joinedAt:clock()}}};}
+      const pr=ref('global','privateRaces'),ur=ref('users',user.uid);
+      const [ps,us]=await Promise.all([tx.get(pr),tx.get(ur)]);
+      // Balance is returned only for compatibility with already-open older clients.
+      // Private entries, results and prize receipts never write to the bank ledger.
+      const all=data(ps).races||{},balance=data(us).balance;let race=all[code];
+      if(action==='create'){if(race)throw Error('Race code already exists');race={...payload,code,fundingMode:'private-play-money',hostUid:user.uid,hostUsername:user.username,seed:privateSeed(code),engineVersion:ENGINE_VERSION,members:{[user.username]:{uid:user.uid,bets:{},confirmed:false,joinedAt:clock()}}};}
       else {
-        if(!race)throw Error('Race not found');race={...race,members:{...race.members}};
+        if(!race)throw Error('Race not found');race={...race,fundingMode:'private-play-money',members:{...race.members}};
         const memberName=privateMemberName(race,user.uid);
         user={...user,username:memberName||user.username};
         if(action==='join'){
@@ -139,8 +145,10 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
         }
         if(action==='confirm'){
           if(race.started||race.members[user.username]?.uid!==user.uid)throw Error('Betting has closed');
-          const ticket=cleanTicket(payload),me=race.members[user.username];balance=money(balance-ticket.pot+(me.debited?me.pot||0:0));
-          if(balance<0)throw Error('Insufficient funds');race.members[user.username]={...me,...ticket,confirmed:true,debited:true,uid:user.uid};tx.update(ur,{balance});
+          const ticket=cleanTicket(payload),me=race.members[user.username];
+          // Preserve evidence of a legacy bank deduction before an entry is edited.
+          const legacy=me.debited&&!Object.hasOwn(me,'legacyBankDebit')?{legacyBankDebit:me.pot||0}:{};
+          race.members[user.username]={...me,...legacy,...ticket,confirmed:true,debited:false,uid:user.uid};
         }
         if(action==='start'){if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can start this race'),{code:'permission-denied'});if(!race.started){race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;}}
         if(action==='settle'){
@@ -151,8 +159,6 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           for(const m of Object.values(race.members))for(const [id,amount] of Object.entries(m.bets||{}))totals[id]=(totals[id]||0)+amount;
           const memberResults={};for(const [name,m] of Object.entries(race.members)){const o=priceTicket(m.bets||{},totalPot,totals,result.winner);memberResults[name]={...o,pot:m.pot||0,won:o.payout>0};}
           race={...race,finished:true,winner:result.winner,memberResults,finishedAt:race.finishedAt??clock()};
-          const id='private_'+code,outcome=memberResults[user.username];
-          if(outcome&&!b.settled?.[id]){balance=money(balance+outcome.payout);tx.update(ur,{balance});tx.set(br,{...b,settled:{...b.settled,[id]:outcome}});tx.set(hr,{...h,entries:[...(h.entries||[]),...Object.entries(outcome.bets).map(([hid,amount])=>({user:user.username,raceId:id,raceName:race.name,horses:race.horses||null,horseName:race.horses?.[hid]||null,raceType:race.raceType,condition:race.condition||'sunny',seed:race.seed??privateSeed(code),engineVersion:race.engineVersion||1,horseId:Number(hid),amount,odds:outcome.odds[hid]||null,won:Number(hid)===result.winner,payout:Number(hid)===result.winner?outcome.payout:0,time:clock()}))]});}
         }
       }
       tx.set(pr,{races:{...all,[code]:race}});return {race,balance};

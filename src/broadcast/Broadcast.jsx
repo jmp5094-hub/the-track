@@ -51,6 +51,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition),[history,interval,spaces,tieSpaces,race.type,race.condition]);
   const savedKey='track-follow-'+race.id;
   const backed=Object.keys(bets).map(Number).filter(id=>Number(bets[id])>0&&id>=0&&id<6);
+  const isPrivate=Boolean(race._privateCode||String(race.id||'').startsWith('private_'));
   const [localFollow,setLocalFollow]=useState(()=>{
     const stored=Number(readPreference(savedKey,String(backed[0]??3)));return stored>=0&&stored<6?stored:3;
   });
@@ -201,7 +202,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const moment=raceMoment(frame,follow,race.condition||'sunny');
   const stageLayout=compact||expanded;
   return <section ref={broadcastRef} className={'track-broadcast'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')+(compact?' is-compact-race':'')+(expanded?' is-expanded':'')+(runnersOpen?' has-runners-open':'')} aria-label="Race broadcast">
-    <header className="tv-heading"><div><p>{exhibition?'Exhibition replay':replay?'Replay':frame?.tiebreak?'Tiebreak':'Live at The Track'} · {frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</p><h1>{race.name}</h1></div>
+    <header className="tv-heading"><div><p>{isPrivate?'Private play money · bank not used':exhibition?'Exhibition replay':replay?'Replay':frame?.tiebreak?'Tiebreak':'Live at The Track'} · {frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</p><h1>{race.name}</h1></div>
       <div className="tv-tools"><select aria-label="Race view" value={viewMode} onChange={e=>{setViewMode(e.target.value);savePreference('track-view',e.target.value);}}><option value="trackside">Trackside 3D</option><option value="steady">Steady 3D</option><option value="board">Board view</option></select>
         <AudioControls compact={stageLayout}/>
         {stageLayout&&!flat&&<button ref={runnersButton} className="tv-runners-toggle" type="button" aria-expanded={runnersOpen} aria-controls={runnersId} onClick={()=>setRunnersOpen(open=>!open)}>Runners</button>}
@@ -232,7 +233,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     {frame&&!flat&&<RaceField {...{frame,names,follow}} onFollow={id=>{choose(id);if(stageLayout)closeRunners();}}/>}
     {flat&&!stageLayout&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}
     {frame?.historicalResult&&<p className="tv-history-note">Archived race: positions are shown as recorded. The official result is unchanged.</p>}
-    <div className="tv-ticket">{exhibition?'Exhibition · no wagers or payouts':backed.length?<>Your ticket: {backed.map(id=>'#'+(id+1)+' $'+Number(bets[id]).toFixed(2)).join(' · ')}</>:'Following only · no ticket placed'}{owners?.[follow]?.username?' · Owner: '+owners[follow].username:''}</div>
+    <div className="tv-ticket">{exhibition?'Exhibition · no wagers or payouts':backed.length?<>Your ticket: {backed.map(id=>'#'+(id+1)+' '+(isPrivate?'':'$')+Number(bets[id]).toFixed(2)+(isPrivate?' credits':'')).join(' · ')}</>:'Following only · no ticket placed'}{owners?.[follow]?.username?' · Owner: '+owners[follow].username:''}</div>
     </div>
     </div>
     <p className="tv-credit">{fullscreenError||<>David Wolfe on commentary · Horses by <a href="https://vinish.dev/free-3d-models/horses">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></>}</p>

@@ -86,13 +86,15 @@ test('isolated Firestore: bank, competing bids, ticket edits, every private form
       await store.bid(carol,auction,0,5);now=auction.startTime+1;await store.finalizeAuction(auction);
       const result=(await get('global','auctions')).data[auction.id];assert.equal(result.pot,25);assert.equal(Object.keys(result.owners).length,6);assert.equal(result.owners[1],null);
     });
-    await t.test('all 13 private format/condition combinations share a start, debit bets and pay only once',async()=>{
+    await t.test('all 13 private format/condition combinations use play money without changing bank or public tickets',async()=>{
       for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type)){
-        await reset();const code=prefix+'-'+type+'-'+condition;
+        await reset();await put('users',alice.uid,{username:alice.username,balance:0});await put('users',bob.uid,{username:bob.username,balance:7});
+        const code=prefix+'-'+type+'-'+condition;
+        const previous=await Promise.all([alice,bob].flatMap(u=>['users','bank','bets','history'].map(async c=>[c,u.uid,await get(c,u.uid)])));
         const result=simulateV3(type,condition,privateSeed(code));
         await store.privateRace(alice,code,'create',{code,name:'Private QA',hostUsername:alice.username,raceType:type,condition,started:false,finished:false});
         await store.privateRace(bob,code,'join');await store.privateRace(alice,code,'confirm',{[result.winner]:10});await store.privateRace(bob,code,'confirm',{[result.winner]:30});
-        assert.equal((await get('users',alice.uid)).balance,990);
+        assert.equal((await get('users',alice.uid)).balance,0);
         await assert.rejects(()=>store.privateRace(bob,code,'start'),/host/);
         const {race}=await store.privateRace(alice,code,'start');assert.equal(race.countdownSeconds,20);assert.equal(race.engineVersion,3);assert.equal(race.condition,condition);assert.equal(race.seed,privateSeed(code));
         await assert.rejects(()=>store.privateRace(bob,code,'confirm',{0:5}),/closed/);
@@ -101,8 +103,10 @@ test('isolated Firestore: bank, competing bids, ticket edits, every private form
         await assert.rejects(()=>store.privateRace(alice,code,'settle'),/running/);
         now++;
         await Promise.all([store.privateRace(alice,code,'settle'),store.privateRace(bob,code,'settle')]);await store.privateRace(alice,code,'settle');
-        assert.equal((await get('users',alice.uid)).balance,1000);assert.equal((await get('users',bob.uid)).balance,1000);
-        assert.equal((await get('global','privateRaces')).races[code].winner,result.winner);
+        assert.equal((await get('users',alice.uid)).balance,0);assert.equal((await get('users',bob.uid)).balance,7);
+        const finished=(await get('global','privateRaces')).races[code];assert.equal(finished.winner,result.winner);
+        assert.equal(finished.memberResults[alice.username].payout,10);assert.equal(finished.memberResults[bob.username].payout,30);
+        for(const [c,uid,value] of previous)assert.deepEqual(await get(c,uid),value,c+' must remain unchanged');
       }
     });
   }finally{for(const client of clients){await terminate(client.db);await deleteApp(client.app);}await adminApp.delete();}
