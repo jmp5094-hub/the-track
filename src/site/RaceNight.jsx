@@ -53,6 +53,7 @@ function NightRace({race,night,display=false,host=false,api,onSettled,onError}){
 }
 function HostNightRoom({race,night,api,accept,onError,error,pending,act,makeHorses,qa,refresh}){
   const [panel,setPanel]=useState(null),[tab,setTab]=useState('players'),[notice,setNotice]=useState('');
+  useEffect(()=>{raceAudio.load('odds-calls').catch(()=>{});},[]);
   useEffect(()=>{setPanel(null);setNotice('');},[race?.code,race?.started,night.closed]);
   const invite=raceNightUrl(night.code,qa,night.inviteToken),member=race?.members?.[race.viewerName];
   const action=(name,payload)=>act(name,payload).catch(()=>{});

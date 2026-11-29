@@ -2029,6 +2029,7 @@ function CountdownIntro({race,startTime,clock=gameNow}) {
 function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,initialBetting=false }) {
   const countdownSeconds = privateCountdownSeconds(race);
   const isHost   = race.isHost===true;
+  useEffect(()=>{if(isHost)raceAudio.load('odds-calls').catch(()=>{});},[isHost]);
   const me       = race.members?.[race.viewerName||user.username]||{};
   const myBets   = me.bets||{};
   const confirmed= me.confirmed||false;

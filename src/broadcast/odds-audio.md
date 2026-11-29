@@ -12,7 +12,8 @@ versions. The planner chooses the slowest complete read that fits the existing
 20-second server countdown. Web Audio playback stays at normal pitch for
 supported amounts, using the site's single voice bus and mute/ducking controls.
 
-PrivateGate preloads the reel on the host's waiting screen. At countdown time,
+Host waiting rooms preload the reel, including auctions and one-off private
+races. PrivateGate retries loading when needed. At countdown time,
 it assembles only public aggregate numbers locally: horse numbers, exact return
 multipliers, and total pot. No ticket details, player identities, API keys, or
 runtime speech requests are involved. Auction and betting pools stay separate
