@@ -3,6 +3,7 @@ import {RunnerSilk} from './site/RunnerSilk';
 import {createRaceStore} from './data/race-store.mjs';
 import {createPrivateRoomCache} from './data/private-room-cache.mjs';
 import {privateRaceClock,privateRaceNow,privateCountdownRemaining} from './data/private-clock.mjs';
+import {visiblePrivateRooms} from './data/private-room-list.mjs';
 import {simulateRaceWithHistory} from '../functions/race-engine.mjs';
 import {privateSeed,ENGINE_VERSION} from '../functions/race-rules.mjs';
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -1713,6 +1714,8 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   const [refresh,  setRefresh]= useState(0);
   const [roomsLoaded,setRoomsLoaded]=useState(false);
   const [allRaces,setAllRaces]=useState({});
+  const [roomNow,setRoomNow]=useState(privateRaceNow);
+  useEffect(()=>{const timer=setInterval(()=>setRoomNow(privateRaceNow()),1000);return()=>clearInterval(timer);},[]);
   useEffect(()=>{
     let cancelled=false,timer,loading=false;
     const load=async()=>{
@@ -1721,7 +1724,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
       try{
         const {races}=await raceStore.readPrivateRooms();
         if(cancelled||auth.currentUser?.uid!==user.uid)return;
-        savePrivateRaces(races,user.uid);setAllRaces(races);setRoomsLoaded(true);
+        savePrivateRaces(races,user.uid);setAllRaces(races);setRoomNow(privateRaceNow());setRoomsLoaded(true);
       }catch(e){if(!cancelled){setFlash({msg:'Private races could not be loaded. Retrying…',ok:false});}}
       finally{loading=false;if(!cancelled)timer=setTimeout(load,2000);}
     };
@@ -1729,7 +1732,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
     document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',resume);
     load();return()=>{cancelled=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',resume);};
   },[user.uid,refresh]);
-  const myRaces=roomsLoaded?Object.values(allRaces):[];
+  const myRaces=roomsLoaded?visiblePrivateRooms(allRaces,roomNow):[];
   const tick = ()=>setRefresh(r=>r+1);
 
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),3000);};
@@ -1757,18 +1760,18 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   };
 
   const tabS=(id,lbl,icon)=>(
-    <button onClick={()=>setTab(id)} style={{flex:1,padding:"9px 4px",borderRadius:7,border:"none",cursor:"pointer",
+    <button aria-pressed={tab===id} onClick={()=>setTab(id)} style={{flex:1,padding:"11px 4px",borderRadius:7,border:"none",cursor:"pointer",
       background:tab===id?"#adbba2":"rgba(255,255,255,0.05)",color:tab===id?"#fff":"#c4cbb7",
-      fontFamily:"var(--track-label)",fontWeight:700,fontSize:10,letterSpacing:1,transition:"all 0.2s"}}>{icon} {lbl}</button>
+      fontFamily:"var(--track-label)",fontWeight:700,fontSize:12,letterSpacing:1,transition:"all 0.2s"}}>{icon} {lbl}</button>
   );
 
   return (
-    <div style={{position:"fixed",inset:0,background:"#14251ff7",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",padding:20,overflowY:"auto"}} onClick={onClose}>
-      <div style={{width:"100%",maxWidth:600,background:"var(--track-surface)",border:"1px solid #adbba233",borderRadius:20,padding:28,maxHeight:"90vh",overflow:"auto",animation:"slideIn 0.2s ease-out",boxShadow:"none"}} onClick={e=>e.stopPropagation()}>
+    <div className="track-private-overlay" style={{position:"fixed",inset:0,background:"#14251ff7",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",overflowY:"auto"}} onClick={onClose}>
+      <div className="track-private-panel" role="dialog" aria-modal="true" aria-labelledby="track-private-title" style={{background:"var(--track-surface)",border:"1px solid #adbba233",borderRadius:20,animation:"slideIn 0.2s ease-out",boxShadow:"none"}} onClick={e=>e.stopPropagation()}>
         
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:22}}>
           <div>
-            <h2 style={{fontFamily:"var(--track-label)",color:"#adbba2",fontSize:18,letterSpacing:3,textShadow:"none"}}>🔒 PRIVATE RACES</h2>
+            <h2 id="track-private-title" style={{fontFamily:"var(--track-label)",color:"#adbba2",fontSize:18,letterSpacing:3,textShadow:"none"}}>🔒 PRIVATE RACES</h2>
             <div style={{color:"#c4cbb7",fontSize:11,marginTop:2}}>Host or join a private race with friends</div>
           </div>
           <button onClick={onClose} style={{background:"none",border:"none",color:"#c4cbb7",fontSize:24,cursor:"pointer"}}>✕</button>
@@ -1776,20 +1779,21 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
 
         {flash&&<div style={{padding:"10px 16px",borderRadius:9,marginBottom:14,textAlign:"center",background:flash.ok?"rgba(151,189,136,0.1)":"rgba(212,141,128,0.1)",border:`1px solid ${flash.ok?"#97bd8844":"#d48d8044"}`,color:flash.ok?"#97bd88":"#d48d80",fontWeight:700,fontSize:13,animation:"slideIn 0.2s ease-out"}}>{flash.ok?"✅":"⚠️"} {flash.msg}</div>}
 
-        <div style={{display:"flex",gap:5,marginBottom:20}}>
-          {tabS("browse","My Races","🏇")}
+        <nav aria-label="Private race sections" style={{display:"flex",gap:5,marginBottom:20}}>
           {tabS("create","Create","➕")}
           {tabS("join","Join","🔑")}
-        </div>
+          {tabS("browse","Races","🏇")}
+        </nav>
 
         {/* BROWSE — my races */}
         {tab==="browse"&&(
           <div>
+            <p className="track-private-list-note">Finished races leave this list after 5 minutes.</p>
             {!roomsLoaded&&<p>Loading your private races…</p>}
             {roomsLoaded&&myRaces.length===0&&(
               <div style={{textAlign:"center",padding:"40px 0"}}>
                 <div style={{fontSize:40,marginBottom:12}}>🔒</div>
-                <p style={{color:"#c4cbb7",fontSize:13,marginBottom:16}}>No private races yet.</p>
+                <p style={{color:"#c4cbb7",fontSize:13,marginBottom:16}}>No current private races.</p>
                 <div style={{display:"flex",gap:10,justifyContent:"center"}}>
                   <button onClick={()=>setTab("create")} style={{padding:"10px 20px",borderRadius:10,border:"none",background:"#adbba2",color:"#fff",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:12}}>➕ Create Race</button>
                   <button onClick={()=>setTab("join")} style={{padding:"10px 20px",borderRadius:10,border:"1px solid #adbba244",background:"rgba(173,187,162,0.08)",color:"#adbba2",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:12}}>🔑 Join Race</button>
@@ -1847,10 +1851,10 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
         {/* JOIN */}
         {tab==="join"&&(
           <div>
-            <label style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>ENTER RACE CODE</label>
-            <div style={{display:"flex",gap:8,marginTop:8,marginBottom:16}}>
-              <input value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123"
-                style={{flex:1,padding:"13px 16px",background:"rgba(255,255,255,0.05)",border:"1px solid #adbba233",borderRadius:8,color:"#fff",fontSize:20,outline:"none",fontFamily:"var(--track-label)",letterSpacing:4,textAlign:"center"}}
+            <div className="track-private-join">
+              <label htmlFor="track-private-code" style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>ENTER RACE CODE</label>
+              <input id="track-private-code" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123"
+                style={{padding:"13px 16px",background:"rgba(255,255,255,0.05)",border:"1px solid #adbba233",borderRadius:8,color:"#fff",fontSize:20,outline:"none",fontFamily:"var(--track-label)",letterSpacing:4,textAlign:"center"}}
                 onFocus={e=>e.target.style.borderColor="#adbba2"} onBlur={e=>e.target.style.borderColor="#adbba233"}
                 onKeyDown={e=>e.key==="Enter"&&joinRace()}/>
               <button onClick={joinRace} style={{padding:"13px 22px",borderRadius:8,border:"none",background:"linear-gradient(135deg,#adbba2,#405c48)",color:"#fff",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:13,whiteSpace:"nowrap"}}>JOIN</button>

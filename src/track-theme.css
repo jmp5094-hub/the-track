@@ -88,3 +88,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible {o
 .track-silk-portrait{display:inline-flex;align-items:center;justify-content:center;max-width:100%;flex-shrink:0}
 .track-silk-portrait svg{width:100%;height:100%}
 .tv-history-note{font-size:.8rem;line-height:1.4;color:var(--track-muted);padding:8px;border:1px solid var(--track-line);border-radius:6px}
+
+.track-private-overlay{padding:20px}
+.track-private-panel{width:100%;min-width:0;max-width:600px;padding:28px;max-height:calc(100dvh - 40px);overflow:auto}
+.track-private-list-note{color:var(--track-muted);font-size:12px;line-height:1.5;margin:0 0 14px}
+.track-private-join{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:360px;margin:8px auto 16px}
+.track-private-join input,.track-private-join button{width:100%;min-width:0;min-height:48px}
+@media(max-width:540px){
+  .track-private-overlay{padding:12px}
+  .track-private-panel{padding:20px 16px;max-height:calc(100dvh - 24px)}
+}

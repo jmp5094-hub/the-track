@@ -138,7 +138,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           const totalPot=Object.values(race.members).reduce((n,m)=>n+(m.pot||0),0),totals={};
           for(const m of Object.values(race.members))for(const [id,amount] of Object.entries(m.bets||{}))totals[id]=(totals[id]||0)+amount;
           const memberResults={};for(const [name,m] of Object.entries(race.members)){const o=priceTicket(m.bets||{},totalPot,totals,result.winner);memberResults[name]={...o,pot:m.pot||0,won:o.payout>0};}
-          race={...race,finished:true,winner:result.winner,memberResults,finishedAt:clock()};
+          race={...race,finished:true,winner:result.winner,memberResults,finishedAt:race.finishedAt??clock()};
           const id='private_'+code,outcome=memberResults[user.username];
           if(outcome&&!b.settled?.[id]){balance=money(balance+outcome.payout);tx.update(ur,{balance});tx.set(br,{...b,settled:{...b.settled,[id]:outcome}});tx.set(hr,{...h,entries:[...(h.entries||[]),...Object.entries(outcome.bets).map(([hid,amount])=>({user:user.username,raceId:id,raceName:race.name,horses:race.horses||null,horseName:race.horses?.[hid]||null,raceType:race.raceType,condition:race.condition||'sunny',seed:race.seed??privateSeed(code),engineVersion:race.engineVersion||1,horseId:Number(hid),amount,odds:outcome.odds[hid]||null,won:Number(hid)===result.winner,payout:Number(hid)===result.winner?outcome.payout:0,time:clock()}))]});}
         }
