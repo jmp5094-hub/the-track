@@ -1,6 +1,7 @@
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {RunnerSilk} from './site/RunnerSilk';
 import {createRaceStore} from './data/race-store.mjs';
+import {createPrivateRoomCache} from './data/private-room-cache.mjs';
 import {simulateRaceWithHistory} from '../functions/race-engine.mjs';
 import {privateSeed,ENGINE_VERSION} from '../functions/race-rules.mjs';
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -66,10 +67,6 @@ const fbSaveHistory = async (uid, h) => setDoc(doc(db,"history",uid), {entries:h
 const fbGetAuctions  = async () => { const d = await getDoc(doc(db,"global","auctions")); return d.exists() ? d.data().data || {} : {}; };
 const fbSaveAuctions = async (a) => setDoc(doc(db,"global","auctions"), {data:a});
 
-// Private races
-const fbGetPrivateRaces  = async () => { const d = await getDoc(doc(db,"global","privateRaces")); return d.exists() ? d.data().races || {} : {}; };
-const fbSavePrivateRaces = async (r) => setDoc(doc(db,"global","privateRaces"), {races:r});
-
 // Bank transactions
 const fbGetBankTx  = async (uid) => { const d = await getDoc(doc(db,"bank",uid)); return d.exists() ? d.data().txs || [] : []; };
 const fbSaveBankTx = async (uid, txs) => setDoc(doc(db,"bank",uid), {txs});
@@ -82,7 +79,7 @@ const fbSaveFriends     = async (uid, data) => setDoc(doc(db,"friends",uid), dat
 const fbGetUserIndex    = async (username) => { const d = await getDoc(doc(db,"userindex",username.toLowerCase())); return d.exists() ? d.data() : null; };
 const fbSaveUserIndex   = async (username, uid, avatar, balance) => setDoc(doc(db,"userindex",username.toLowerCase()), {uid, username, avatar, balance});
 const fbGetUserByUid    = async (uid) => { const d = await getDoc(doc(db,"users",uid)); return d.exists() ? d.data() : null; };
-const fbGetConfirmedForUser = async (uid) => { const d = await getDoc(doc(db,"bets",uid)); return d.exists() ? d.data().confirmed || {} : {}; };
+const fbGetConfirmedForUser = uid => raceStore.readPublicRaceActivity(uid);
 
 const fbFollow = async (myUid, theirUid) => {
   // Add theirUid to my following, add myUid to their followers
@@ -1033,9 +1030,11 @@ const sfx = {
 const getProfile  = (u) => { try { return JSON.parse(localStorage.getItem(`tt_profile_${u}`)||"{}"); } catch { return {}; } };
 const saveProfile = (u,p) => localStorage.setItem(`tt_profile_${u}`, JSON.stringify(p));
 
-// Private races: { [code]: { code, name, hostUsername, horses:[6 names], created, started, startedAt, finished, winner, members:{username:{bets:{},confirmed}}, raceType } }
-const getPrivateRaces  = () => { try { return JSON.parse(localStorage.getItem("tt_private_races")||"{}"); } catch { return {}; } };
-const savePrivateRaces = (r) => localStorage.setItem("tt_private_races", JSON.stringify(r));
+// Remove the legacy shared cache; it contained other people's private entries.
+try{localStorage.removeItem('tt_private_races');localStorage.removeItem('tt_history');}catch{}
+const privateRoomCache=createPrivateRoomCache(()=>auth.currentUser?.uid);
+const getPrivateRaces=()=>privateRoomCache.get();
+const savePrivateRaces=(r,uid=auth.currentUser?.uid)=>privateRoomCache.set(r,uid);
 
 // Bank transactions: [{ type:"deposit"|"withdraw", amount, balance, ts }]
 const getBankTx  = (u) => { try { return JSON.parse(localStorage.getItem(`tt_bank_${u}`)||"[]"); } catch { return []; } };
@@ -1550,7 +1549,7 @@ function ProfilePanel({ user, schedule, auctionSchedule, now, onClose, onGoToRac
   const [bioText,  setBioText]  = useState(profile.bio||"");
   const [tab,      setTab]      = useState("stats");
   const [showProfileReplay, setShowProfileReplay] = useState(null);
-  const [hist,setHist] = useState(()=>getHistory().filter(h=>h.user===user.username));
+  const [hist,setHist] = useState([]);
   useEffect(()=>onSnapshot(doc(db,'history',user.uid),snap=>setHist(snap.exists()?snap.data().entries||[]:[])),[user.uid]);
   const totalRaces=new Set(hist.map(h=>h.raceId||h.time)).size, wins=new Set(hist.filter(h=>h.won).map(h=>h.raceId||h.time)).size;
   const totalWagered=hist.reduce((s,h)=>s+h.amount,0);
@@ -1712,11 +1711,20 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   const [flash,    setFlash]  = useState(null);
   const [refresh,  setRefresh]= useState(0);
   const [roomsLoaded,setRoomsLoaded]=useState(false);
-
-  useEffect(()=>onSnapshot(doc(db,'global','privateRaces'),snap=>{savePrivateRaces(snap.exists()?snap.data().races||{}:{});setRoomsLoaded(true);setRefresh(n=>n+1);}),[]);
-  const allRaces = getPrivateRaces();
-  // My races = hosted or member
-  const myRaces = roomsLoaded?Object.values(allRaces).filter(r=>r.hostUsername===user.username||r.members?.[user.username]):[];
+  const [allRaces,setAllRaces]=useState({});
+  useEffect(()=>{
+    let cancelled=false,timer;
+    const load=async()=>{
+      try{
+        const {races}=await raceStore.readPrivateRooms();
+        if(cancelled||auth.currentUser?.uid!==user.uid)return;
+        savePrivateRaces(races,user.uid);setAllRaces(races);setRoomsLoaded(true);
+      }catch(e){if(!cancelled){setFlash({msg:'Private races could not be loaded. Retrying…',ok:false});}}
+      finally{if(!cancelled)timer=setTimeout(load,2000);}
+    };
+    load();return()=>{cancelled=true;clearTimeout(timer);};
+  },[user.uid,refresh]);
+  const myRaces=roomsLoaded?Object.values(allRaces):[];
   const tick = ()=>setRefresh(r=>r+1);
 
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),3000);};
@@ -1860,8 +1868,8 @@ function CountdownIntro({race,startTime}) {
 
 function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
   const countdownSeconds = privateCountdownSeconds(race);
-  const isHost   = race.hostUsername===user.username;
-  const me       = race.members?.[user.username]||{};
+  const isHost   = race.isHost===true;
+  const me       = race.members?.[race.viewerName||user.username]||{};
   const myBets   = me.bets||{};
   const confirmed= me.confirmed||false;
   const members  = Object.entries(race.members||{});
@@ -1873,15 +1881,11 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
   const rt = RACE_TYPES[race.raceType]||RACE_TYPES.standard;
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),2500);};
 
-  // Build live odds from all members' confirmed bets
+  // Only render aggregates the server has authorized for this viewer.
   const liveOdds = useMemo(()=>{
-    const totalPool = Object.values(race.members||{}).reduce((s,m)=>s+(parseFloat(m.pot)||0),0);
-    if(totalPool<=0) return HORSES.map((h,i)=>({ h, name: race.horses?.[i]||h.name, odds: null, totalOnHorse: 0 }));
-    return HORSES.map((h,i)=>{
-      const totalOnHorse = Object.values(race.members||{}).reduce((s,m)=>s+(parseFloat(m.bets?.[h.id]||0)),0);
-      return { h, name: race.horses?.[i]||h.name, odds: totalOnHorse>0 ? parseFloat((totalPool/totalOnHorse).toFixed(2)) : null, totalOnHorse };
-    }).sort((a,b)=>(a.odds||999)-(b.odds||999)); // favourite first
-  },[race.members, race.horses]);
+    return HORSES.map((h,i)=>({h,name:race.horses?.[i]||h.name,odds:race.oddsView?.horses?.find(row=>row.id===h.id)?.odds??null,totalOnHorse:race.oddsView?.horses?.find(row=>row.id===h.id)?.totalOnHorse??0}))
+      .sort((a,b)=>(a.odds||999)-(b.odds||999));
+  },[race.oddsView,race.horses]);
 
   // Countdown ticker — starts when race.started becomes true
   useEffect(()=>{
@@ -1921,7 +1925,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
   // ── COUNTDOWN SCREEN — shown to everyone once race.started=true ──────────────
   if(race.started && !race.finished && countdown !== null) {
     const ringPct = (countdown / countdownSeconds) * 100;
-    const totalPool = Object.values(race.members||{}).reduce((s,m)=>s+(parseFloat(m.pot)||0),0);
+    const totalPool = race.oddsView?.totalPool;
     return (
       <div style={{padding:"20px",background:"rgba(173,187,162,0.08)",border:"2px solid #adbba244",borderRadius:16,animation:"slideIn 0.2s ease-out"}}>
         <CountdownIntro race={race} startTime={privateStartAt(race)}/>
@@ -1953,20 +1957,20 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
           RACE STARTING SOON
         </div>
 
-        {/* Odds — admin sees full live odds, others see blurred until ≤10s */}
+        {/* The server withholds unreleased odds from guest responses. */}
         <div style={{width:"100%"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
             <span style={{color:"#c4cbb7",fontSize:10,letterSpacing:2}}>RACE ODDS</span>
             {isHost
               ? <span style={{color:"#e4c48b",fontSize:10}}>👑 ADMIN VIEW</span>
-              : countdown>10
+              : !race.oddsView
                 ? <span style={{color:"#c4cbb7",fontSize:10}}>reveals at 10s</span>
                 : <span style={{color:"#e5b678",fontSize:10}}>final odds</span>
             }
           </div>
-          <div style={{filter: !isHost && countdown>10 ? "blur(6px)" : "none", transition:"filter 0.8s", userSelect: !isHost && countdown>10 ? "none":"auto"}}>
+          <div>
             {liveOdds.map(({h,name,odds,totalOnHorse},i)=>{
-              const rank=i===0?"🥇":i===1?"🥈":i===2?"🥉":"";
+              const rank=odds?(i===0?"🥇":i===1?"🥈":i===2?"🥉":""):"";
               const myBetAmt = parseFloat(myBets[h.id]||0);
               return (
                 <div key={h.id} style={{marginBottom:6}}>
@@ -1991,7 +1995,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
           {/* Pool total */}
           <div style={{marginTop:10,padding:"8px 12px",background:"rgba(255,255,255,0.03)",border:"1px solid #ffffff0d",borderRadius:8,display:"flex",justifyContent:"space-between"}}>
             <span style={{color:"#c4cbb7",fontSize:11}}>Total pool</span>
-            <span style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:13}}>${fmt2(totalPool)}</span>
+            <span style={{fontFamily:"var(--track-label)",color:"#e4c48b",fontSize:13}}>{totalPool===undefined?'Hidden until release':'$'+fmt2(totalPool)}</span>
           </div>
         </div>
       </div>
@@ -2059,7 +2063,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
         <div style={{marginBottom:12,padding:"12px",background:"rgba(228,196,139,0.04)",border:"1px solid #e4c48b22",borderRadius:10}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
             <span style={{color:"#e4c48b",fontSize:10,letterSpacing:2}}>👑 LIVE ODDS</span>
-            <span style={{color:"#c4cbb7",fontSize:10}}>${fmt2(Object.values(race.members||{}).reduce((s,m)=>s+(parseFloat(m.pot)||0),0))} pool</span>
+            <span style={{color:"#c4cbb7",fontSize:10}}>${fmt2(race.oddsView?.totalPool||0)} pool</span>
           </div>
           {liveOdds.map(({h,name,odds,totalOnHorse},i)=>{
             const rank=i===0?"🥇":i===1?"🥈":i===2?"🥉":"";
@@ -4275,8 +4279,8 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
   const wName    = pr.horses?.[winner]||winnerH.name;
   const results  = pr.memberResults||{};
   const members  = Object.entries(results).sort((a,b)=>(b[1].payout||0)-(a[1].payout||0));
-  const totalPool= Object.values(results).reduce((s,m)=>s+(m.pot||0),0);
-  const myResult = results[user?.username]||{};
+  const totalPool= pr.oddsView?.totalPool||0;
+  const myResult = results[pr.viewerName||user?.username]||{};
 
   return (
     <div style={{minHeight:"100vh",background:"var(--track-bg)",display:"flex",flexDirection:"column",alignItems:"center",padding:"72px 16px 60px",overflowY:"auto"}}>
@@ -4312,9 +4316,9 @@ function PrivatePayoutScreen({ race, winner, user, onLobby }) {
 
       {/* Full member breakdown */}
       <div style={{width:"100%",maxWidth:480,marginBottom:24}}>
-        <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:10}}>ALL PLAYERS</div>
+        <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:10}}>{pr.isHost?'ALL PLAYERS':'YOUR RESULT'}</div>
         {members.map(([uname,mdata],i)=>{
-          const isMe = uname===user?.username;
+          const isMe = uname===(pr.viewerName||user?.username);
           const prof = getProfile(uname);
           const won  = mdata.payout>0;
           return (
@@ -4940,8 +4944,10 @@ function App() {
   // Firebase auth state listener — handles session restore automatically
   useEffect(()=>{
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      privateRoomCache.clear();
       if(firebaseUser) {
         const userData = await fbGetUser(firebaseUser.uid);
+        if(auth.currentUser?.uid!==firebaseUser.uid)return;
         if(userData) {
           setUser({ uid: firebaseUser.uid, username: userData.username, balance: userData.balance, email: firebaseUser.email });
           const confirmed = await fbGetConfirmed(firebaseUser.uid);
@@ -5049,7 +5055,7 @@ function App() {
     try{
       if(activePrivateRace){
         const result=await raceStore.privateRace(user,activePrivateRace,'settle');
-        const local=getPrivateRaces();local[activePrivateRace]=result.race;savePrivateRaces(local);
+        const local={...getPrivateRaces(),[activePrivateRace]:result.race};savePrivateRaces(local,user.uid);
         setUser(u=>({...u,balance:result.balance}));setScreen('private-payout');return;
       }
       const receipt=await raceStore.settleTicket(user,selectedRace);
@@ -5074,7 +5080,7 @@ function App() {
       _privateCode: privateRace.code,
     };
     // Collect my bets from the private race member data
-    const myData = privateRace.members?.[user?.username] || {};
+    const myData = privateRace.members?.[privateRace.viewerName||user?.username] || {};
     const myBets  = myData.bets || {};
     const myPot   = myData.pot  || Object.values(myBets).reduce((s,v)=>s+(parseFloat(v)||0),0);
     setAuctionOwners(null);setSelectedRace(syntheticRace);

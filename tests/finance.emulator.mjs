@@ -6,6 +6,7 @@ import {getFirestore,connectFirestoreEmulator,doc,setDoc,getDoc,terminate} from 
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRaceStore} from '../src/data/race-store.mjs';
+import {createRaceStore as createServerStore} from '../functions/race-store.mjs';
 import {simulateV2,simulateV3,RACE_FORMATS,validConditions,privateSeed} from '../functions/race-rules.mjs';
 
 test('isolated Firestore: bank, competing bids, ticket edits, every private format and idempotent payouts',async t=>{
@@ -22,6 +23,10 @@ test('isolated Firestore: bank, competing bids, ticket edits, every private form
   const [alice,bob,carol]=clients.map(c=>c.user);
   const store=Object.fromEntries(['confirmTicket','bankTransfer','settleTicket','bid','privateRace'].map(method=>[method,(user,...args)=>clients.find(c=>c.user.uid===user.uid).store[method](user,...args)]));
   store.finalizeAuction=(...args)=>clients[0].store.finalizeAuction(...args);
+  // These existing clock-travel cases exercise the server store directly.
+  // The callable authentication boundary has separate privacy.emulator coverage.
+  const privateStore=createServerStore({ref:(c,id)=>adminDb.collection(c).doc(id),transact:fn=>adminDb.runTransaction(fn)},{clock:()=>now});
+  store.privateRace=(...args)=>privateStore.privateRace(...args);
   const put=(c,id,value)=>adminDb.collection(c).doc(id).set(value),get=async(c,id)=>(await adminDb.collection(c).doc(id).get()).data();
   const reset=async()=>Promise.all([alice,bob,carol].map(u=>put('users',u.uid,{username:u.username,balance:1000})));
   try{

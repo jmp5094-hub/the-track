@@ -7,6 +7,18 @@ const admin = require("firebase-admin");
 const crypto = require("crypto");
 admin.initializeApp();
 const db = admin.firestore();
+const {createPrivateGateway}=require('./private-gateway.mjs');
+const privateGateway=createPrivateGateway(db);
+const privateCall=handler=>onCall({memory:'256MiB',maxInstances:10},async request=>{
+  try{return await handler(request);}
+  catch(error){
+    const code=['unauthenticated','invalid-argument','permission-denied','not-found','failed-precondition'].includes(error.code)?error.code:'internal';
+    throw new HttpsError(code,code==='internal'?'Private data is temporarily unavailable':error.message);
+  }
+});
+exports.readPrivateRooms=privateCall(privateGateway.read);
+exports.privateRoomAction=privateCall(privateGateway.act);
+exports.readPublicRaceActivity=privateCall(privateGateway.publicActivity);
 
 // ─── PROVABLY FAIR HELPERS ────────────────────────────────────────────────────
 function sha256(str) {

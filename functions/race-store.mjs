@@ -1,6 +1,7 @@
 import {simulateRaceWithHistory} from './race-engine.mjs';
 import {privateSeed,ENGINE_VERSION} from './race-rules.mjs';
 import {ODDS_SECONDS,bettingClosesAt,privateStartAt} from './race-timing.mjs';
+import {privateHostUid,privateMemberName} from './private-access.mjs';
 
 export const money=value=>Math.round(Number(value)*100)/100;
 export function cleanTicket(input) {
@@ -109,20 +110,27 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
     });
   }
   async function privateRace(user,code,action,payload={}){
+    if(!user?.uid||!['create','join','confirm','start','settle'].includes(action))throw Error('Invalid private race request');
     return transact(async tx=>{
       const pr=ref('global','privateRaces'),ur=ref('users',user.uid),br=ref('bets',user.uid),hr=ref('history',user.uid);
       const [ps,us,bs,hs]=await Promise.all([tx.get(pr),tx.get(ur),tx.get(br),tx.get(hr)]);
       const all=data(ps).races||{},u=data(us),b=data(bs),h=data(hs);let race=all[code],balance=u.balance;
-      if(action==='create'){if(race)throw Error('Race code already exists');race={...payload,seed:privateSeed(code),engineVersion:ENGINE_VERSION,members:{[user.username]:{uid:user.uid,bets:{},confirmed:false,joinedAt:clock()}}};}
+      if(action==='create'){if(race)throw Error('Race code already exists');race={...payload,code,hostUid:user.uid,hostUsername:user.username,seed:privateSeed(code),engineVersion:ENGINE_VERSION,members:{[user.username]:{uid:user.uid,bets:{},confirmed:false,joinedAt:clock()}}};}
       else {
         if(!race)throw Error('Race not found');race={...race,members:{...race.members}};
-        if(action==='join'){if(race.started||race.finished)throw Error('This race has started');race.members[user.username]??={uid:user.uid,bets:{},confirmed:false,joinedAt:clock()};}
+        const memberName=privateMemberName(race,user.uid);
+        user={...user,username:memberName||user.username};
+        if(action==='join'){
+          if(race.started||race.finished)throw Error('This race has started');
+          if(!memberName&&Object.hasOwn(race.members,user.username))throw Error('This name is already in use in the private race');
+          race.members[user.username]??={uid:user.uid,bets:{},confirmed:false,joinedAt:clock()};
+        } else if(!memberName&&privateHostUid(race)!==user.uid)throw Object.assign(Error('Private race access denied'),{code:'permission-denied'});
         if(action==='confirm'){
-          if(race.started||!race.members[user.username])throw Error('Betting has closed');
+          if(race.started||race.members[user.username]?.uid!==user.uid)throw Error('Betting has closed');
           const ticket=cleanTicket(payload),me=race.members[user.username];balance=money(balance-ticket.pot+(me.debited?me.pot||0:0));
           if(balance<0)throw Error('Insufficient funds');race.members[user.username]={...me,...ticket,confirmed:true,debited:true,uid:user.uid};tx.update(ur,{balance});
         }
-        if(action==='start'){if(race.hostUsername!==user.username)throw Error('Only the host can start this race');if(!race.started){race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;}}
+        if(action==='start'){if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can start this race'),{code:'permission-denied'});if(!race.started){race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;}}
         if(action==='settle'){
           if(!race.started)throw Error('Race has not started');
           const result=simulateRaceWithHistory(race.raceType,race.condition||'sunny',race.seed??privateSeed(code),race.engineVersion||1);
