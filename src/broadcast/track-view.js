@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { buildArena } from './arena';
-import { loadRacehorse, makeRacehorseFactory } from './racehorse';
+import { loadRacehorse, makeRacehorseFactory,preloadRacehorse } from './racehorse';
 import { dirtTexture, letterTexture, shadowTexture } from './textures';
 import { shotAt } from './playback.mjs';
+export const preloadTrackView=preloadRacehorse;
 
 export async function createTrackView(container) {
   const asset = await loadRacehorse();

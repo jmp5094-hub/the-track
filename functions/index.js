@@ -1,7 +1,7 @@
 const {simulateRaceWithHistory} = require('./race-engine.mjs');
-const {raceTimeline} = require('./race-timeline.mjs');
+const {raceTimeline,OPENING_SECONDS,openingSeconds} = require('./race-timeline.mjs');
 const {ENGINE_VERSION} = require('./race-rules.mjs');
-const {ODDS_SECONDS,raceStartAt,publishAuctionTiming} = require('./race-timing.mjs');
+const {ODDS_SECONDS,raceStartAt,publishAuctionTiming,publishOpeningTiming} = require('./race-timing.mjs');
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { onRequest, onCall, HttpsError }  = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
@@ -306,7 +306,7 @@ function generateSchedule(startCursor, seedsDoc) {
     seedsDoc[raceId] = seedHex;
     races.push({
       id: raceId, name: generateRaceName(raceId), type, condition,
-      startTime: cursor, status: "upcoming", seedHash, seed: seedInt, engineVersion: ENGINE_VERSION,
+      startTime: cursor, status: "upcoming", seedHash, seed: seedInt, engineVersion: ENGINE_VERSION, openingSeconds: OPENING_SECONDS,
       horses: pickHorseNames(raceId), coats: pickHorseCoats(raceId),
     });
     cursor += (1 + Math.floor(Math.random() * 3)) * 60 * 1000;
@@ -329,7 +329,7 @@ function generateAuctionSchedule(startCursor, seedsDoc) {
     races.push({
       id: raceId, name: generateRaceName(raceId), type, condition,
       startTime: cursor, status: "upcoming", isAuction: true, horseOrder, oddsSeconds: ODDS_SECONDS,
-      seedHash, seed: seedInt, engineVersion: ENGINE_VERSION,
+      seedHash, seed: seedInt, engineVersion: ENGINE_VERSION, openingSeconds: OPENING_SECONDS,
       horses: pickHorseNames(raceId), coats: pickHorseCoats(raceId),
     });
     cursor += (1 + Math.floor(Math.random() * 3)) * 60 * 1000;
@@ -416,6 +416,8 @@ exports.raceScheduler = onSchedule({ schedule:"every 1 minutes", memory:"512MiB"
   // Persist commitments before publishing their races, including on retries.
   await saveNewRaceSeeds(seedsDoc, persistedSeedIds);
   auctionSched = await publishAuctionTiming(db, auctionSched, now);
+  schedule = await publishOpeningTiming(db, schedule, now, 'global/schedule');
+  auctionSched = await publishOpeningTiming(db, auctionSched, now, 'global/auctionSchedule');
 
   // ── 2. Pre-compute roll histories for races starting in the next 2 minutes ──
   const allRaces = [...schedule, ...auctionSched];
@@ -454,8 +456,8 @@ exports.raceScheduler = onSchedule({ schedule:"every 1 minutes", memory:"512MiB"
     if(existingRollIds.has(race.id)) continue;
     console.log("Pre-computing rolls for", race.id, race.name);
     const { winner, rolls } = simulateRaceWithHistory(race.type, race.condition || "sunny", race.seed, race.engineVersion);
-    const visualFinishAt = raceStartAt(race) + raceTimeline({rolls,engineVersion:race.engineVersion}).duration;
-    writeOps.push(db.collection("raceRolls").doc(race.id).set({ winner, rolls, engineVersion:race.engineVersion||1, visualFinishAt, computedAt: now }));
+    const visualFinishAt = raceStartAt(race) + raceTimeline({rolls,engineVersion:race.engineVersion,openingSeconds:openingSeconds(race)}).duration;
+    writeOps.push(db.collection("raceRolls").doc(race.id).set({ winner, rolls, engineVersion:race.engineVersion||1, openingSeconds:openingSeconds(race), visualFinishAt, computedAt: now }));
   }
   if(writeOps.length > 0) {
     await Promise.all(writeOps);
@@ -555,6 +557,8 @@ exports.raceSchedulerHttp = onRequest({ memory:"512MiB" }, async (req, res) => {
 
   await saveNewRaceSeeds(seedsDoc, persistedSeedIds);
   auctionSched = await publishAuctionTiming(db, auctionSched, now);
+  schedule = await publishOpeningTiming(db, schedule, now, 'global/schedule');
+  auctionSched = await publishOpeningTiming(db, auctionSched, now, 'global/auctionSchedule');
 
   await Promise.all([
     db.doc("global/schedule").set({ races: schedule, generatedAt: now }),
@@ -573,8 +577,8 @@ exports.raceSchedulerHttp = onRequest({ memory:"512MiB" }, async (req, res) => {
   for(const race of upcoming) {
     if(existingIds.has(race.id)) continue;
     const { winner, rolls } = simulateRaceWithHistory(race.type, race.condition||"sunny", race.seed, race.engineVersion);
-    const visualFinishAt = raceStartAt(race) + raceTimeline({rolls,engineVersion:race.engineVersion}).duration;
-    writeOps2.push(db.collection("raceRolls").doc(race.id).set({ winner, rolls, engineVersion:race.engineVersion||1, visualFinishAt, computedAt: now }));
+    const visualFinishAt = raceStartAt(race) + raceTimeline({rolls,engineVersion:race.engineVersion,openingSeconds:openingSeconds(race)}).duration;
+    writeOps2.push(db.collection("raceRolls").doc(race.id).set({ winner, rolls, engineVersion:race.engineVersion||1, openingSeconds:openingSeconds(race), visualFinishAt, computedAt: now }));
   }
   if(writeOps2.length > 0) await Promise.all(writeOps2);
 

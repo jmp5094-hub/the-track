@@ -32,7 +32,7 @@ export function nightRoundView(race,uid,now){
 }
 export function nightDisplayRound(race,now){
   if(!race)return null;
-  const view=pick(race,['code','name','roundNumber','raceType','condition','entryMode','horses','engineVersion','started','startedAt','countdownSeconds','finished','winner']);
+  const view=pick(race,['code','name','roundNumber','raceType','condition','entryMode','horses','engineVersion','openingSeconds','started','startedAt','countdownSeconds','finished','winner']);
   if(race.started&&now>=privateStartAt(race))view.seed=race.seed;
   const scoped=privateRoomView(race,race.hostUid,now);
   if(!race.started)view.readiness=privateReadiness(race);

@@ -1,4 +1,4 @@
-import {raceTimeline} from './race-timeline.mjs';
+import {raceTimeline,OPENING_SECONDS} from './race-timeline.mjs';
 export const ODDS_SECONDS = 20;
 
 // Missing metadata belongs to a race published before the shorter countdown.
@@ -31,4 +31,21 @@ export async function publishAuctionTiming(db, races, now) {
   batch.set(db.doc('global/auctionSchedule'), {races: next, generatedAt: now});
   await batch.commit();
   return next;
+}
+
+export function addUpcomingOpening(race,now){
+  return race.status!=='finished'&&raceStartAt(race)>now+30000&&race.openingSeconds!==OPENING_SECONDS
+    ?{...race,openingSeconds:OPENING_SECONDS}:race;
+}
+
+// The public schedule and any already-computed settlement timestamp move together.
+// Never retime an active countdown, running race or archived result.
+export async function publishOpeningTiming(db,races,now,schedulePath){
+  const next=races.map(race=>addUpcomingOpening(race,now)),changed=next.filter((race,i)=>race!==races[i]);
+  if(!changed.length)return next;
+  const results=await db.getAll(...changed.map(race=>db.doc('raceRolls/'+race.id))),batch=db.batch();
+  results.forEach((doc,i)=>{if(!doc.exists)return;const history={...doc.data(),openingSeconds:OPENING_SECONDS};
+    if(Array.isArray(history.rolls))batch.update(doc.ref,{openingSeconds:OPENING_SECONDS,visualFinishAt:raceStartAt(changed[i])+raceTimeline(history).duration});
+  });
+  batch.set(db.doc(schedulePath),{races:next,generatedAt:now});await batch.commit();return next;
 }

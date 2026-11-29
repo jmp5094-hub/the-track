@@ -1,11 +1,12 @@
 import {raceAudioPlan} from './audio-plan.mjs';
 import {raceAudio} from './audio-session';
-const files={crowd:'crowd.mp3',pulse:'pulse.mp3',hooves:'hooves.mp3',roar:'roar.mp3',rattle:'dice-rattle.mp3',land:'dice-land.mp3',cheer:'cheer.mp3',ooh:'ooh.mp3',victory:'victory.mp3'};
+const files={crowd:'crowd.mp3',pulse:'pulse.mp3',hooves:'hooves.mp3',roar:'roar.mp3',rattle:'dice-rattle.mp3',land:'dice-land.mp3',cheer:'cheer.mp3',ooh:'ooh.mp3',victory:'victory.mp3',bugle:'start-bugle.mp3',starter:'starter-shot.mp3'};
 const downloads=new Map();
 const getBytes=key=>{
   if(!downloads.has(key))downloads.set(key,fetch(import.meta.env.BASE_URL+'broadcast/audio/'+files[key]).then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer();}).catch(e=>{downloads.delete(key);throw e;}));
   return downloads.get(key);
 };
+export const preloadSoundscape=()=>Promise.allSettled(Object.keys(files).map(getBytes));
 
 export function createRaceSoundscape(ctx){
   const buffers={},loops=new Map(),shots=new Set();
@@ -30,16 +31,17 @@ export function createRaceSoundscape(ctx){
       const loop=loops.get(key);if(loop){loop.source.playbackRate.setTargetAtTime(speed,ctx.currentTime,.06);loop.gain.gain.setTargetAtTime(volume,ctx.currentTime,.09);}
     }
   }
-  function effect(kind,{duration,level=1,speed=1,pan=0}={}){
+  function effect(kind,{duration,level=1,speed=1,pan=0,offset=0}={}){
     if(disposed||!plan.effects||!buffers[kind])return false;
+    const seconds=Math.min(duration||buffers[kind].duration-offset,buffers[kind].duration-offset)/speed;
+    if(seconds<=0)return false;
     const source=ctx.createBufferSource(),gain=ctx.createGain(),panner=ctx.createStereoPanner();
     source.buffer=buffers[kind];source.playbackRate.value=speed;panner.pan.value=Math.max(-.7,Math.min(.7,pan));
-    const seconds=Math.min(duration||source.buffer.duration,source.buffer.duration)/speed;
-    const baseLevel={roar:.75,cheer:.85,ooh:.75,victory:.9};
+    const baseLevel={roar:.75,cheer:.85,ooh:.75,victory:.9,bugle:.65,starter:.62};
     gain.gain.setValueAtTime((baseLevel[kind]??.62)*level,ctx.currentTime);
     gain.gain.setValueAtTime(gain.gain.value,ctx.currentTime+Math.max(0,seconds-.07));gain.gain.linearRampToValueAtTime(0,ctx.currentTime+seconds);
     // Short reactions share the ducked effects bus; the continuous crowd stays on ambience.
-    source.connect(gain).connect(panner).connect(raceAudio.output('effects'));shots.add(source);source.start(0,0,seconds*speed);
+    source.connect(gain).connect(panner).connect(raceAudio.output('effects'));shots.add(source);source.start(0,offset,seconds*speed);
     source.onended=()=>{shots.delete(source);source.disconnect();gain.disconnect();panner.disconnect();};return true;
   }
   function dispose(){disposed=true;stop();unregister();}

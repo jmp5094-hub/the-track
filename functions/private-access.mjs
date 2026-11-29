@@ -1,7 +1,7 @@
 import {privateAuctionView} from './private-auction.mjs';
 
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>value?.[key]!==undefined).map(key=>[key,value[key]]));
-const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','seed','engineVersion','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode','joinLocked','continuationCode'];
+const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','seed','engineVersion','openingSeconds','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode','joinLocked','continuationCode'];
 const MEMBER_FIELDS=['bets','pot','confirmed','watching','joinedAt'];
 const RESULT_FIELDS=['bets','pot','odds','winner','payout','won','betPayout','ownerPayout','auctionSpent','ownedHorseId'];
 

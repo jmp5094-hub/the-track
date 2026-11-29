@@ -33,7 +33,10 @@ for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditio
     const {race}=await store.privateRace(host,code,'start');
     assert.equal(race.fundingMode,'private-play-money');assert.equal(race.countdownSeconds,20);
     assert.equal(race.members.host.debited,false);
-    setTime(race.startedAt+20000+raceTimeline(outcome).duration);
+    assert.equal(race.openingSeconds,2.4);
+    const finish=race.startedAt+20000+raceTimeline({...outcome,openingSeconds:race.openingSeconds}).duration;
+    setTime(finish-1);await assert.rejects(()=>store.privateRace(host,code,'settle'),/still running/);
+    setTime(finish);
     const settled=await store.privateRace(host,code,'settle');
     assert.equal(settled.race.memberResults.host.payout,10);assert.equal(settled.race.memberResults.guest.payout,30);
     await store.privateRace(guest,code,'settle');

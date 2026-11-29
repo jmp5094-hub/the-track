@@ -277,7 +277,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     }
     rainfall.visible=weather==='rain'&&!reduced;
     if(rainfall.visible){for(let i=0;i<240;i++){const n=i*6,x=COURSE_MIN+(i*17.31)%100,y=12-((elapsed*9+i*.71)%12),z=-8+(i*7.37)%16;rainPositions.set([x,y,z,x-.12,y-.65,z],n);}rainGeometry.attributes.position.needsUpdate=true;}
-    const open=smooth(clamp((frame.time-GO+.11)/.31));
+    const open=smooth(clamp((frame.time-(frame.launchAt??GO)+.11)/.31));
     for(const {hinge,direction} of gates)hinge.rotation.y=-direction*open*Math.PI*.53;
     horses.forEach((animal,i) => {
       animal.root.visible = frame.active.includes(i);

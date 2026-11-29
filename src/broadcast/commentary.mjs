@@ -15,7 +15,7 @@ export function planCommentary({rolls,positions,cycle,starts,extendedTies,goalAt
     if(!options.length)return null;
     const key=options[0],cue=make(key,time,kind);used.set(key,time);counts.set(key,(counts.get(key)||0)+1);return cue;
   };
-  const open=choose(salt%2?['openAlt','open']:['open','openAlt'],GO+.04,'open',FIRST_ROLL+MOVE_END-.1);
+  const open=choose(timing.opening?['open']:salt%2?['openAlt','open']:['open','openAlt'],GO+.04,'open',FIRST_ROLL+MOVE_END-.1);
   if(open)cues.push(open);
   rolls.forEach((roll,index)=>{
     const start=starts?.[index]??FIRST_ROLL+index*cycle,tiebreak=tieStart>0&&index>=tieStart;

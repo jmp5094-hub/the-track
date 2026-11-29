@@ -1,6 +1,7 @@
 import {useCallback,useMemo,useRef,useState} from 'react';
 import {Broadcast} from './Broadcast';
 import {buildPlayback} from './playback.mjs';
+import {OPENING_SECONDS} from '../../functions/race-timeline.mjs';
 import {INTRO_SECONDS} from './intro-plan.mjs';
 import {simulateV4,RACE_FORMATS,validConditions} from '../../functions/race-rules.mjs';
 import '../track-theme.css';
@@ -12,7 +13,7 @@ export default function Exhibition(){
   const params=new URLSearchParams(location.search);
   const [setup,setSetup]=useState(()=>setups.find(s=>s.type===params.get('type')&&s.condition===(params.get('condition')||'sunny'))||setups[0]);
   const seed=Number(params.get('seed')||33);
-  const history=useMemo(()=>simulateV4(setup.type,setup.condition,Number.isFinite(seed)?seed:33),[setup,seed]);
+  const history=useMemo(()=>({...simulateV4(setup.type,setup.condition,Number.isFinite(seed)?seed:33),openingSeconds:OPENING_SECONDS}),[setup,seed]);
   const race=useMemo(()=>({id:'exhibition-'+setup.id+'-'+seed,name:'The Brass Cup',...setup}),[setup,seed]);
   const playback=useMemo(()=>buildPlayback(history,3500,12,3,{},setup.type,setup.condition),[history,setup]);
   const control=useRef({time:-INTRO_SECONDS,paused:true,speed:1,version:0});

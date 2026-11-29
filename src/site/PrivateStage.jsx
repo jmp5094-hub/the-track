@@ -11,6 +11,7 @@ import oddsClips from '../broadcast/voice-odds.json';
 import {AudioControls} from '../broadcast/AudioControls';
 import {raceAudio} from '../broadcast/audio-session';
 import './private-stage.css';
+import {useRacePreparation} from '../broadcast/race-preparation';
 
 export function FullscreenButton(){
   const [full,setFull]=useState(Boolean(document.fullscreenElement));
@@ -34,6 +35,7 @@ export function PrivateDialog({title,onClose,children}){
   return <dialog ref={dialog} className="cast-dialog" aria-label={title} onCancel={e=>{e.preventDefault();onClose();}}><header><h2>{title}</h2><button ref={close} className="cast-button" onClick={onClose}>Close</button></header><div className="cast-dialog-content">{children}</div></dialog>;
 }
 export function PrivateGate({race,host=false,children,waitingContent,clock=privateRaceNow}){
+  useRacePreparation({scene:host,sound:host});
   const [now,setNow]=useState(clock);
   useEffect(()=>{const timer=setInterval(()=>setNow(clock()),100);return()=>clearInterval(timer);},[clock]);
   const starting=race.started&&!race.finished,remaining=Math.max(0,Math.ceil((privateStartAt(race)-now)/1000));

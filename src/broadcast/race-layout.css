@@ -15,41 +15,41 @@ body .track-broadcast.is-compact-race:not(.is-expanded){display:block;height:aut
 .track-broadcast.is-compact-race .tv-tools>button{font-size:.75rem;padding:6px 10px}
 .track-broadcast.is-compact-race .tv-race-layout{position:relative;display:block;height:max(210px,calc(100dvh - 126px));min-height:0}
 .track-broadcast.is-compact-race .tv-video{height:100%;min-height:0;max-height:none;border-radius:10px}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-situation,
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-credit{display:none}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-overlay-dice{display:block;position:absolute;z-index:3;top:10px;right:12px;width:max-content;max-width:45%;padding:6px 9px 9px;border:1px solid #93836288;border-radius:10px;background:#14251eef;box-shadow:0 3px 15px #0003;pointer-events:none}
+.track-broadcast:is(.is-race-stage) .tv-situation,
+.track-broadcast:is(.is-race-stage) .tv-credit{display:none}
+.track-broadcast:is(.is-race-stage) .tv-overlay-dice{display:block;position:absolute;z-index:3;top:10px;right:12px;width:max-content;max-width:45%;padding:6px 9px 9px;border:1px solid #93836288;border-radius:10px;background:#14251eef;box-shadow:0 3px 15px #0003;pointer-events:none}
 .tv-overlay-dice .tv-dice>span{text-align:center;font-size:10px;margin-bottom:5px}
 .tv-overlay-dice .tv-dice>.tv-dice-tray{padding:8px 8px 11px;border-width:2px;gap:10px}
 .tv-overlay-dice .tv-dice>.tv-dice-tray .tv-die{width:36px;height:36px;padding:7px;gap:3px;border-radius:6px}
 .tv-overlay-dice .tv-die-slot>small{font-size:9px;letter-spacing:.04em}
 .tv-overlay-dice .tv-die.is-hit{outline-width:2px;outline-offset:3px}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-compact-status{position:absolute;display:flex;align-items:center;gap:18px;z-index:3;left:10px;bottom:8px;max-width:calc(100% - 20px);padding:5px 10px;color:#eee8d5;background:#13241ce8;border:1px solid #6a735b;border-radius:6px;font-size:12px;line-height:22px;pointer-events:none}
+.track-broadcast:is(.is-race-stage) .tv-compact-status{position:absolute;display:flex;align-items:center;gap:18px;z-index:3;left:10px;bottom:8px;max-width:calc(100% - 20px);padding:5px 10px;color:#eee8d5;background:#13241ce8;border:1px solid #6a735b;border-radius:6px;font-size:12px;line-height:22px;pointer-events:none}
 .tv-compact-status>span{display:flex;align-items:center;gap:7px;min-width:0}.tv-compact-status>span:first-child{flex:1}
 .tv-compact-status b{display:inline-grid;place-items:center;background:var(--silk);color:#14251c;border-radius:3px;width:22px;height:22px;font-weight:800;flex:none}
 .tv-compact-status strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}.tv-compact-status em{font-style:normal;white-space:nowrap;color:#d1d5c4}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-moment{bottom:50px;left:10px;max-width:calc(100% - 190px);padding:6px 10px;gap:2px}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-moment strong{font-size:1.2rem}.track-broadcast:is(.is-compact-race,.is-expanded) .tv-moment span{font-size:.65rem}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-moment:is(.is-quiet,.is-rolling){display:none}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-winner,.track-broadcast:is(.is-compact-race,.is-expanded) .tv-announcement{bottom:50px;left:10px;max-width:calc(100% - 190px);padding:10px 14px;gap:10px}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-winner-number{width:36px;height:44px;font-size:1.6rem}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-winner strong{font-size:1.4rem}.track-broadcast:is(.is-compact-race,.is-expanded) .tv-winner-copy{gap:3px}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-winner small,.track-broadcast:is(.is-compact-race,.is-expanded) .tv-winner button{font-size:.72rem}
+.track-broadcast:is(.is-race-stage) .tv-moment{bottom:50px;left:10px;max-width:calc(100% - 190px);padding:6px 10px;gap:2px}
+.track-broadcast:is(.is-race-stage) .tv-moment strong{font-size:1.2rem}.track-broadcast:is(.is-race-stage) .tv-moment span{font-size:.65rem}
+.track-broadcast:is(.is-race-stage) .tv-moment:is(.is-quiet,.is-rolling){display:none}
+.track-broadcast:is(.is-race-stage) .tv-winner,.track-broadcast:is(.is-race-stage) .tv-announcement{bottom:50px;left:10px;max-width:calc(100% - 190px);padding:10px 14px;gap:10px}
+.track-broadcast:is(.is-race-stage) .tv-winner-number{width:36px;height:44px;font-size:1.6rem}
+.track-broadcast:is(.is-race-stage) .tv-winner strong{font-size:1.4rem}.track-broadcast:is(.is-race-stage) .tv-winner-copy{gap:3px}
+.track-broadcast:is(.is-race-stage) .tv-winner small,.track-broadcast:is(.is-race-stage) .tv-winner button{font-size:.72rem}
 
 /* The field is a scrollable drawer on short screens, with full touch-sized rows. */
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-sidebar{display:none;position:absolute;z-index:7;inset:0 0 0 auto;width:min(360px,calc(100% - 16px));height:100%;border:1px solid #8b8e70;border-radius:10px;background:#17291ffb;box-shadow:-8px 0 28px #0005;overflow:auto;overscroll-behavior:contain}
-.track-broadcast:is(.is-compact-race,.is-expanded).has-runners-open .tv-sidebar{display:block}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-sidebar>.tv-roll-panel{display:none}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-sidebar>.tv-field{display:block;padding:4px 12px 10px;border:0;height:auto;min-height:0}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-sidebar .tv-field-axis{display:none}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-sidebar .tv-lane{grid-template-columns:115px minmax(0,1fr) 48px;gap:10px;min-height:44px;padding:6px 0}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-sidebar .tv-runner{font-size:12px}.track-broadcast:is(.is-compact-race,.is-expanded) .tv-sidebar .tv-distance{font-size:12px}
-.track-broadcast:is(.is-compact-race,.is-expanded) .tv-runners-heading{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 8px 4px 12px;background:#17291f;border-bottom:1px solid #657158;font-size:13px}
+.track-broadcast:is(.is-race-stage) .tv-sidebar{display:none;position:absolute;z-index:7;inset:0 0 0 auto;width:min(360px,calc(100% - 16px));height:100%;border:1px solid #8b8e70;border-radius:10px;background:#17291ffb;box-shadow:-8px 0 28px #0005;overflow:auto;overscroll-behavior:contain}
+.track-broadcast:is(.is-race-stage).has-runners-open .tv-sidebar{display:block}
+.track-broadcast:is(.is-race-stage) .tv-sidebar>.tv-roll-panel{display:none}
+.track-broadcast:is(.is-race-stage) .tv-sidebar>.tv-field{display:block;padding:4px 12px 10px;border:0;height:auto;min-height:0}
+.track-broadcast:is(.is-race-stage) .tv-sidebar .tv-field-axis{display:none}
+.track-broadcast:is(.is-race-stage) .tv-sidebar .tv-lane{grid-template-columns:115px minmax(0,1fr) 48px;gap:10px;min-height:44px;padding:6px 0}
+.track-broadcast:is(.is-race-stage) .tv-sidebar .tv-runner{font-size:12px}.track-broadcast:is(.is-race-stage) .tv-sidebar .tv-distance{font-size:12px}
+.track-broadcast:is(.is-race-stage) .tv-runners-heading{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 8px 4px 12px;background:#17291f;border-bottom:1px solid #657158;font-size:13px}
 .tv-runners-heading button{width:44px;height:44px;border:1px solid #748166;border-radius:6px;background:#24392b;color:#f4e9ce;cursor:pointer}
-.track-broadcast:is(.is-compact-race,.is-expanded).is-board .tv-board-scene{right:180px;bottom:45px;padding:8px;overflow:auto;display:block}
-.track-broadcast:is(.is-compact-race,.is-expanded).is-board .tv-board-scene>span{display:none}
-.track-broadcast:is(.is-compact-race,.is-expanded).is-board .tv-board-scene .tv-field{display:block;height:auto;padding:0}
-.track-broadcast:is(.is-compact-race,.is-expanded).is-board .tv-board-scene .tv-lane{min-height:36px;grid-template-columns:100px minmax(0,1fr) 44px;gap:8px}
-.track-broadcast:is(.is-compact-race,.is-expanded).is-board .tv-board-scene .tv-field-axis{display:none}
+.track-broadcast:is(.is-race-stage).is-board .tv-board-scene{right:180px;bottom:45px;padding:8px;overflow:auto;display:block}
+.track-broadcast:is(.is-race-stage).is-board .tv-board-scene>span{display:none}
+.track-broadcast:is(.is-race-stage).is-board .tv-board-scene .tv-field{display:block;height:auto;padding:0}
+.track-broadcast:is(.is-race-stage).is-board .tv-board-scene .tv-lane{min-height:36px;grid-template-columns:100px minmax(0,1fr) 44px;gap:8px}
+.track-broadcast:is(.is-race-stage).is-board .tv-board-scene .tv-field-axis{display:none}
 
 /* This is an in-page expansion, so it also works where iPhone Safari has no Fullscreen API. */
 body .track-broadcast.is-expanded{position:fixed;inset:0;z-index:800;display:block;width:100%;height:100dvh;max-height:100dvh;min-height:0;margin:0;padding:0;background:#14231b;isolation:isolate}
@@ -86,4 +86,40 @@ body .track-broadcast.is-expanded .tv-video{height:100%;max-height:none;min-heig
 }
 @media(max-width:760px) and (orientation:portrait){
  .track-broadcast:not(.is-expanded) .tv-tools{flex-wrap:wrap}
+}
+
+/* Every race uses the same clear course and corner dice, including demos/replays. */
+.track-broadcast.is-race-stage{--race-edge:clamp(8px,1.2vw,20px);--race-dice-width:clamp(122px,13vw,218px)}
+.track-broadcast.is-race-stage:has(.tv-overlay-dice .tv-die-slot:nth-child(3)){--race-dice-width:clamp(151px,17vw,280px)}
+.track-broadcast.is-race-stage:not(.is-expanded) .tv-race-layout{position:relative;display:block;height:max(300px,calc(100dvh - 220px));min-height:0}
+.track-broadcast.is-race-stage .tv-video{height:100%;min-height:0;max-height:none}
+.track-broadcast.is-race-stage .tv-shot-label{display:none}
+.track-broadcast.is-race-stage .tv-overlay-dice{top:auto;right:max(var(--race-edge),env(safe-area-inset-right));bottom:max(var(--race-edge),env(safe-area-inset-bottom));width:var(--race-dice-width);max-width:48%;padding:7px 8px 10px;background:#14251ee8}
+.track-broadcast.is-race-stage .tv-overlay-dice .tv-dice>.tv-dice-tray{padding:7px 6px 10px;gap:8px;justify-content:center}
+.track-broadcast.is-race-stage .tv-overlay-dice .tv-dice>.tv-dice-tray .tv-die{width:clamp(31px,3.4vw,56px);height:clamp(31px,3.4vw,56px);padding:6px;gap:3px}
+.track-broadcast.is-race-stage .tv-compact-status{left:max(var(--race-edge),env(safe-area-inset-left));bottom:max(var(--race-edge),env(safe-area-inset-bottom));max-width:min(620px,calc(100% - var(--race-dice-width) - 3 * var(--race-edge) - env(safe-area-inset-left) - env(safe-area-inset-right)));display:flex;flex-direction:column;align-items:flex-start;gap:4px!important;padding:7px 10px;border:0;background:#13241bde;font-size:clamp(11px,1.1vw,16px);line-height:1.2;pointer-events:auto}
+.track-broadcast.is-race-stage .tv-compact-status>span{max-width:100%;flex-wrap:wrap;gap:5px}.track-broadcast.is-race-stage .tv-compact-status strong{max-width:100%}
+.tv-stage-caption{margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:clamp(10px,1vw,14px);line-height:1.35}
+.tv-stage-ticket{margin:0;color:#e4c48b;font-size:clamp(10px,1vw,14px)}
+.tv-compact-status small{font-size:clamp(8px,.7vw,11px);color:#c5cbb9}.tv-compact-status a{color:inherit}
+.track-broadcast.is-race-stage .tv-winner,.track-broadcast.is-race-stage .tv-announcement{bottom:calc(var(--race-edge) + 38px);left:var(--race-edge);max-width:calc(100% - var(--race-dice-width) - 3 * var(--race-edge))}
+.track-broadcast.is-race-stage:has(.tv-winner,.tv-announcement) .tv-compact-status>:not(small){display:none}
+.track-broadcast.is-race-stage.is-board .tv-board-scene{inset:8px 8px 130px;padding:0;overflow:auto}
+.track-broadcast.is-race-stage.is-board .tv-board-scene .tv-field{height:100%;display:flex;flex-direction:column;gap:4px}
+.track-broadcast.is-race-stage.is-board .tv-board-scene .tv-lane{flex:1;min-height:30px}
+.track-broadcast.is-race-stage.is-expanded.is-board .tv-board-scene{top:66px}
+.track-broadcast.is-race-stage.is-expanded .tv-heading{border:0;background:transparent;align-items:flex-start}
+.track-broadcast.is-race-stage.is-expanded .tv-heading>div:first-child{padding:7px 10px;background:#13241bd9;border-radius:7px;flex:0 1 auto;max-width:40%}
+.track-broadcast.is-race-stage.is-expanded .tv-tools{margin-left:auto}
+.track-broadcast.is-race-stage .tv-sidebar .tv-ticket{padding:12px;line-height:1.6}
+.track-app:has(>.track-broadcast.is-expanded)>.track-race-chat{visibility:hidden}
+@media(orientation:landscape) and (max-height:600px){
+ .track-broadcast.is-race-stage{--race-dice-width:116px}.track-broadcast.is-race-stage:has(.tv-overlay-dice .tv-die-slot:nth-child(3)){--race-dice-width:150px}
+ .track-broadcast.is-race-stage .tv-overlay-dice{padding:5px 6px 8px}.track-broadcast.is-race-stage .tv-overlay-dice .tv-dice>.tv-dice-tray{padding:5px 5px 8px;gap:7px}.track-broadcast.is-race-stage .tv-overlay-dice .tv-dice>.tv-dice-tray .tv-die{width:29px;height:29px;padding:5px;gap:3px}
+ .track-broadcast.is-race-stage .tv-compact-status{padding:5px 8px;gap:3px!important}.track-broadcast.is-race-stage:not(.is-expanded) .tv-race-layout{height:max(210px,calc(100dvh - 126px))}
+ .track-broadcast.is-race-stage.is-board .tv-board-scene{bottom:102px}.track-broadcast.is-race-stage.is-board .tv-board-scene .tv-lane{min-height:20px}
+}
+@media(orientation:portrait){
+ .track-broadcast.is-race-stage .tv-winner,.track-broadcast.is-race-stage .tv-announcement{max-width:calc(100% - 2 * var(--race-edge));bottom:145px}
+ .tv-stage-caption{-webkit-line-clamp:3}
 }

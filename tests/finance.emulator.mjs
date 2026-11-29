@@ -100,7 +100,8 @@ test('isolated Firestore: bank, competing bids, ticket edits, every private form
         const {race}=await store.privateRace(alice,code,'start');assert.equal(race.countdownSeconds,20);assert.equal(race.engineVersion,4);assert.equal(race.condition,condition);assert.equal(race.seed,privateSeed(code));
         await assert.rejects(()=>store.privateRace(bob,code,'confirm',{0:5}),/closed/);
         await assert.rejects(()=>store.privateRace(alice,code,'settle'),/running/);
-        now=race.startedAt+20000+raceTimeline(result).duration-1;
+        assert.equal(race.openingSeconds,2.4);
+        now=race.startedAt+20000+raceTimeline({...result,openingSeconds:race.openingSeconds}).duration-1;
         await assert.rejects(()=>store.privateRace(alice,code,'settle'),/running/);
         now++;
         await Promise.all([store.privateRace(alice,code,'settle'),store.privateRace(bob,code,'settle')]);await store.privateRace(alice,code,'settle');

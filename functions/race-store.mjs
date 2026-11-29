@@ -1,4 +1,4 @@
-import {raceTimeline} from './race-timeline.mjs';
+import {raceTimeline,OPENING_SECONDS,openingSeconds} from './race-timeline.mjs';
 import {simulateRaceWithHistory} from './race-engine.mjs';
 import {privateSeed,ENGINE_VERSION} from './race-rules.mjs';
 import {ODDS_SECONDS,bettingClosesAt,privateStartAt} from './race-timing.mjs';
@@ -74,7 +74,7 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
       // Older releases used history as the settlement receipt. Never credit those tickets again.
       if(existing.length){outcome.payout=money(existing.reduce((n,e)=>n+(e.payout||0),0));outcome.bets=Object.fromEntries(existing.map(e=>[e.horseId,e.amount]));outcome.odds=Object.fromEntries(existing.filter(e=>e.odds).map(e=>[e.horseId,e.odds]));}
       const balance=money(u.balance+(existing.length?0:outcome.payout)),confirmed={...b.confirmed};delete confirmed[race.id];
-      const entries=existing.length?h.entries:[...(h.entries||[]),...Object.entries(ticket.bets).map(([id,amount])=>({user:user.username,raceId:race.id,horseId:Number(id),amount,odds:outcome.odds[id]||null,won:Number(id)===result.winner,payout:Number(id)===result.winner?outcome.payout:0,time:clock(),raceName:race.name,horses:race.horses||null,horseName:race.horses?.[id]||null,raceType:race.type,condition:race.condition||'sunny',seed:race.seed??null,engineVersion:race.engineVersion||1}))];
+      const entries=existing.length?h.entries:[...(h.entries||[]),...Object.entries(ticket.bets).map(([id,amount])=>({user:user.username,raceId:race.id,horseId:Number(id),amount,odds:outcome.odds[id]||null,won:Number(id)===result.winner,payout:Number(id)===result.winner?outcome.payout:0,time:clock(),raceName:race.name,horses:race.horses||null,horseName:race.horses?.[id]||null,raceType:race.type,condition:race.condition||'sunny',seed:race.seed??null,engineVersion:race.engineVersion||1,openingSeconds:openingSeconds(race)}))];
       tx.update(ur,{balance});tx.set(br,{...b,confirmed,settled:{...b.settled,[race.id]:outcome}});tx.set(hr,{...h,entries});
       // The shared pool remains available for every other bettor's independent settlement.
       return {...outcome,balance,confirmed};
@@ -198,11 +198,11 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           if(me.confirmed||me.pot>0)throw Error('Your confirmed bets already make you ready');
           race.members[user.username]={...me,watching:payload.watching===true};
         }
-        if(action==='start'){if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can start this race'),{code:'permission-denied'});if(!race.started){if(race.entryMode==='auction'&&privateAuctionState(race,clock()).phase!=='complete')throw Error('Finish all six auction lots before starting the race');race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;}}
+        if(action==='start'){if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can start this race'),{code:'permission-denied'});if(!race.started){if(race.entryMode==='auction'&&privateAuctionState(race,clock()).phase!=='complete')throw Error('Finish all six auction lots before starting the race');race.started=true;race.startedAt=clock();race.countdownSeconds=ODDS_SECONDS;race.openingSeconds=OPENING_SECONDS;}}
         if(action==='settle'){
           if(!race.started)throw Error('Race has not started');
           const result=simulateRaceWithHistory(race.raceType,race.condition||'sunny',race.seed??privateSeed(code),race.engineVersion||1);
-          if(clock()<privateStartAt(race)+raceTimeline(result).duration)throw Error('Race is still running');
+          if(clock()<privateStartAt(race)+raceTimeline({...result,openingSeconds:openingSeconds(race)}).duration)throw Error('Race is still running');
           const totalPot=Object.values(race.members).reduce((n,m)=>n+(m.pot||0),0),totals={};
           for(const m of Object.values(race.members))for(const [id,amount] of Object.entries(m.bets||{}))totals[id]=(totals[id]||0)+amount;
           const auction=privateAuctionState(race,clock());

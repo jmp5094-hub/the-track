@@ -3,7 +3,7 @@ import {onAuthStateChanged,signInAnonymously} from 'firebase/auth';
 import {RACE_FORMATS,validConditions} from '../../functions/race-rules.mjs';
 import {simulateRaceWithHistory} from '../../functions/race-engine.mjs';
 import {privateStartAt} from '../../functions/race-timing.mjs';
-import {raceTimeline} from '../../functions/race-timeline.mjs';
+import {raceTimeline,openingSeconds} from '../../functions/race-timeline.mjs';
 import {privateRaceNow} from '../data/private-clock.mjs';
 import {horseLabel} from '../data/horse-label.mjs';
 import {Broadcast} from '../broadcast/Broadcast';
@@ -47,7 +47,7 @@ function NightTickets({api,code,refresh,onError}){
 }
 function NightRace({race,night,display=false,host=false,api,onSettled,onError}){
   const [stage,setStage]=useState('live'),control=useRef({time:0,paused:false,speed:1,version:0}),settling=useRef(false);
-  const history=useMemo(()=>Number.isFinite(race.seed)?simulateRaceWithHistory(race.raceType,race.condition,race.seed,race.engineVersion):null,[race.seed,race.raceType,race.condition,race.engineVersion]);
+  const history=useMemo(()=>Number.isFinite(race.seed)?({...simulateRaceWithHistory(race.raceType,race.condition,race.seed,race.engineVersion),openingSeconds:openingSeconds(race)}):null,[race.seed,race.raceType,race.condition,race.engineVersion,race.openingSeconds]);
   const synthetic=useMemo(()=>({id:'private_'+race.code,_privateCode:race.code,name:race.name,type:race.raceType,condition:race.condition}),[race.code,race.name,race.raceType,race.condition]);
   const completed=useCallback(async()=>{
     if(host){if(stage==='live'){control.current={time:raceTimeline(history).winningRollAt/1000-.15,paused:false,speed:1,version:1};setStage('replay');}else setStage('result');return;}
@@ -88,22 +88,22 @@ function HostNightRoom({race,night,api,accept,onError,error,pending,act,makeHors
 }
 export default function RaceNight({api,auth,getProfile,AuthScreen,makeHorses,qa,code,display=false,token=''}){
   const [identity,setIdentity]=useState(null),[ready,setReady]=useState(display),[data,setData]=useState(null),[error,setError]=useState(''),[name,setName]=useState(''),[pending,setPending]=useState(false),[refresh,setRefresh]=useState(0),[showAuth,setShowAuth]=useState(false),[tickets,setTickets]=useState(false),[notice,setNotice]=useState('');
-  const working=useRef(false),lastRound=useRef(null),settlement=useRef(null),removed=useRef(false);
+  const working=useRef(false),lastRound=useRef(null),settlement=useRef(null),removed=useRef(false),nextStart=useRef(0);
   const [now,setNow]=useState(privateRaceNow);useEffect(()=>{const timer=setInterval(()=>setNow(privateRaceNow()),250);return()=>clearInterval(timer);},[]);
   useEffect(()=>{if(display)return;return onAuthStateChanged(auth,async user=>{setReady(false);setData(null);if(!user){setIdentity(null);setReady(true);return;}try{const profile=user.isAnonymous?{}:await getProfile(user.uid);if(auth.currentUser?.uid===user.uid)setIdentity({uid:user.uid,isGuest:user.isAnonymous,...profile});}catch(e){setError(e.message);}finally{if(auth.currentUser?.uid===user.uid)setReady(true);}});},[auth,display,getProfile]);
-  const accept=useCallback(value=>{if(value.deleted){removed.current=true;setData(value);setError('');return;}if(removed.current)return;if(value.night&&lastRound.current!==null&&value.night.roundNumber<lastRound.current)return;setData(value);setError('');if(value.night&&value.night.roundNumber!==lastRound.current){if(lastRound.current!==null){setTickets(false);setNotice('The next race is open. Choose your numbers.');window.scrollTo(0,0);}lastRound.current=value.night.roundNumber;}},[]);
+  const accept=useCallback(value=>{if(value.deleted){removed.current=true;setData(value);setError('');return;}if(removed.current)return;if(value.night&&lastRound.current!==null&&value.night.roundNumber<lastRound.current)return;setData(value);nextStart.current=value.race?.started&&!Number.isFinite(value.race.seed)?privateStartAt(value.race):0;setError('');if(value.night&&value.night.roundNumber!==lastRound.current){if(lastRound.current!==null){setTickets(false);setNotice('The next race is open. Choose your numbers.');window.scrollTo(0,0);}lastRound.current=value.night.roundNumber;}},[]);
   useEffect(()=>{
     if(code==='new'||!ready)return;let active=true,timer,busy=false;
     const load=async()=>{if(!active||busy)return;busy=true;clearTimeout(timer);try{let value=await api.readRaceNight(code,display?'display':'preview',token);if(!active)return;
       if(!display&&identity&&!identity.isGuest&&!value.night&&value.preview?.canJoin)value=await api.raceNightAction(code,'join',{token});if(active)accept(value);
-    }catch(e){if(active){if(e.code==='functions/not-found'){if(!removed.current)setData({unavailable:true});removed.current=true;setError('');}else{setError(e.message);if(display&&e.code==='functions/permission-denied')setData(null);}}}finally{busy=false;if(active&&!removed.current)timer=setTimeout(load,2000);}};
+    }catch(e){if(active){if(e.code==='functions/not-found'){if(!removed.current)setData({unavailable:true});removed.current=true;setError('');}else{setError(e.message);if(display&&e.code==='functions/permission-denied')setData(null);}}}finally{busy=false;if(active&&!removed.current){const start=nextStart.current;timer=setTimeout(load,start>privateRaceNow()?Math.min(2000,Math.max(60,start-privateRaceNow()+25)):2000);}}};
     const resume=()=>{if(document.visibilityState==='visible')load();};load();window.addEventListener('pageshow',resume);document.addEventListener('visibilitychange',resume);return()=>{active=false;clearTimeout(timer);window.removeEventListener('pageshow',resume);document.removeEventListener('visibilitychange',resume);};
   },[api,code,display,token,ready,identity?.uid,identity?.isGuest,refresh,accept]);
   const night=data?.night,race=data?.race,isHost=night?.isHost===true,member=race?.members?.[race.viewerName],silent=!isHost;
   const act=async(action,payload={})=>{if(working.current)return;working.current=true;setPending(true);setError('');try{const result=await api.raceNightAction(code,action,{roundNumber:race?.roundNumber,...payload});accept(result);return result;}catch(e){setError(e.message);throw e;}finally{working.current=false;setPending(false);}};
   useEffect(()=>{
     if(display||!race?.started||race.finished||race.spectating||!Number.isFinite(race.seed))return;
-    const history=simulateRaceWithHistory(race.raceType,race.condition,race.seed,race.engineVersion),due=privateStartAt(race)+raceTimeline(history).duration;
+    const history=({...simulateRaceWithHistory(race.raceType,race.condition,race.seed,race.engineVersion),openingSeconds:openingSeconds(race)}),due=privateStartAt(race)+raceTimeline(history).duration;
     if(now<due||settlement.current===race.code)return;settlement.current=race.code;
     api.raceNightAction(code,'settle',{roundNumber:race.roundNumber}).then(accept).catch(e=>{settlement.current=null;setError(e.message);});
   },[now,api,code,race?.code,race?.started,race?.finished,race?.seed,race?.spectating,accept]);

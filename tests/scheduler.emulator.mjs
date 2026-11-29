@@ -43,7 +43,7 @@ test('scheduler preserves recorded races, recovers missed starts, and waits for 
     assert.deepEqual((await db.doc('raceRolls/'+recorded.id).get()).data(),original);
     assert.equal(auctions.find(r=>r.id===futureAuction.id).oddsSeconds,20);
     assert.equal(auctions.find(r=>r.id===activeAuction.id).oddsSeconds,undefined);
-    assert.deepEqual((await db.doc('raceRolls/'+futureAuction.id).get()).data(),{...auctionResults,visualFinishAt:auctionResults.visualFinishAt-10000});
+    assert.deepEqual((await db.doc('raceRolls/'+futureAuction.id).get()).data(),{...auctionResults,openingSeconds:2.4,visualFinishAt:auctionResults.visualFinishAt-10000+2400});
     assert.deepEqual((await db.doc('raceRolls/'+activeAuction.id).get()).data(),original);
     const old=(await db.doc('raceRolls/'+legacy.id).get()).data();
     assert.equal(old.engineVersion,1);assert.deepEqual(old.rolls,simulateRaceWithHistory(legacy.type,legacy.condition,legacy.seed,1).rolls);
@@ -53,7 +53,7 @@ test('scheduler preserves recorded races, recovers missed starts, and waits for 
     const savedSeeds=await db.getAll(...generated.map(r=>db.doc('private/raceSeeds/races/'+r.id)));
     for(let i=0;i<generated.length;i++){
       const r=generated[i],seed=savedSeeds[i].data().seed;
-      assert.equal(r.engineVersion,4);assert.ok(validConditions(r.type).includes(r.condition));assert.equal(r.horses.length,6);
+      assert.equal(r.engineVersion,4);assert.equal(r.openingSeconds,2.4);assert.ok(validConditions(r.type).includes(r.condition));assert.equal(r.horses.length,6);
       if(r.isAuction)assert.equal(r.oddsSeconds,20);
       assert.equal(createHash('sha256').update(seed).digest('hex'),r.seedHash);
     }
@@ -71,7 +71,7 @@ test('scheduler preserves recorded races, recovers missed starts, and waits for 
     assert.equal(response.ok,true);
     const httpRaces=(await db.doc('global/schedule').get()).data().races;
     assert.equal(httpRaces.length,64);
-    assert.deepEqual((await db.doc('raceRolls/'+futureAuction.id).get()).data(),{...auctionResults,visualFinishAt:auctionResults.visualFinishAt-10000});
+    assert.deepEqual((await db.doc('raceRolls/'+futureAuction.id).get()).data(),{...auctionResults,openingSeconds:2.4,visualFinishAt:auctionResults.visualFinishAt-10000+2400});
     assert.deepEqual((await db.doc('raceRolls/'+activeAuction.id).get()).data(),original);
     assert.equal((await db.doc('private/raceSeeds/races/'+httpRaces[0].id).get()).exists,true);
     assert.deepEqual((await db.doc('private/raceSeeds').get()).data(),legacyArchive);

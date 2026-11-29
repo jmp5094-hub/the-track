@@ -11,8 +11,15 @@ function gaitTime(time, id, progress, duration) {
   return (time * (.79 + id * .014) + progress * .033 + id * duration * .21) % duration;
 }
 
+let horseBytes;
+export function preloadRacehorse(){
+  horseBytes??=fetch(import.meta.env.BASE_URL+'broadcast/racehorse.glb').then(response=>{if(!response.ok)throw Error('Horse model unavailable');return response.arrayBuffer();}).catch(error=>{horseBytes=null;throw error;});
+  return horseBytes;
+}
 export async function loadRacehorse() {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(import.meta.env.BASE_URL + 'broadcast/racehorse.glb');
+  // Cache bytes, not disposable scene resources. Every view owns its own model.
+  const bytes=await preloadRacehorse();
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.slice(0),import.meta.env.BASE_URL+'broadcast/');
   const gallop = THREE.AnimationClip.findByName(gltf.animations, 'Gallop');
   const idle = THREE.AnimationClip.findByName(gltf.animations, 'Idle');
   if (!gallop || !idle) throw new Error('The racehorse is missing an animation.');

@@ -4,8 +4,10 @@ import {canStartIntroCue,introFrame} from './intro-plan.mjs';
 import {useRaceAudio} from './AudioControls';
 import {raceAudio} from './audio-session';
 import './intro.css';
+import {useRacePreparation} from './race-preparation';
 
 export function RaceIntro({raceId,condition='sunny',startTime,clock=Date.now,controlRef,showCountdown=false,silent=false}) {
+  useRacePreparation({scene:true,sound:!silent});
   const audioState=useRaceAudio();
   const options=useRef({});options.current={startTime,clock,soundOn:!silent&&audioState.enabled&&audioState.voiceReady,controlRef};
   const [view,setView]=useState(null);

@@ -5,7 +5,7 @@ import RaceNight,{RaceNightLauncher,RaceSetup,ContinuePrivateRace,raceNightUrl} 
 import {PrivateBetting,PrivateCelebration} from './site/PrivateBetting';
 import {PrivateHostOdds} from './site/PrivateHostOdds';
 import {PrivateStage,PrivateGate,PrivateDialog} from './site/PrivateStage';
-import {raceTimeline} from '../functions/race-timeline.mjs';
+import {raceTimeline,openingSeconds} from '../functions/race-timeline.mjs';
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {RunnerSilk} from './site/RunnerSilk';
 import {createRaceStore} from './data/race-store.mjs';
@@ -1673,7 +1673,7 @@ function ProfilePanel({ user, schedule, auctionSchedule, now, onClose, onGoToRac
                   <span style={{color:"#e5b678",fontSize:12,fontWeight:600}}>{rt?.icon} {h.raceName||"Race"}</span>
                   {h.raceId && <button onClick={()=>{
   const found = schedule.find(r=>r.id===h.raceId)||auctionSchedule.find(r=>r.id===h.raceId);
-  setShowProfileReplay(found || {id:h.raceId,name:h.raceName,type:h.raceType||"standard",horses:h.horses,condition:h.condition||"sunny",seed:h.seed,engineVersion:h.engineVersion||1,startTime:h.time||Date.now()});
+  setShowProfileReplay(found || {id:h.raceId,name:h.raceName,type:h.raceType||"standard",horses:h.horses,condition:h.condition||"sunny",seed:h.seed,engineVersion:h.engineVersion||1,openingSeconds:openingSeconds(h),startTime:h.time||Date.now()});
 }} style={{padding:"2px 8px",background:"rgba(173,187,162,0.1)",border:"1px solid #adbba233",borderRadius:6,color:"#adbba2",cursor:"pointer",fontSize:10,fontWeight:700}}>📼</button>}
                   <span style={{color:"#c4cbb7",fontSize:10}}>{new Date(h.time).toLocaleString()}</span>
                 </div>
@@ -1786,7 +1786,7 @@ function PrivateInviteScreen({code,token}){
   const update=next=>{if(next?.code)accept(next);setRefresh(value=>value+1);};
   const user=identity&&{...identity,username:room?.viewerName||identity.username||name};
   const launch=next=>{setSelected(next);setScreen(next.finished?'result':'race');};
-  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,status:'racing',horses:selected.horses,coats:selected.coats||[],_privateCode:code,_privateHost:selected.isHost===true,_privateOwnedHorseId:selected.auction?.ownHorseId};
+  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,openingSeconds:openingSeconds(selected),status:'racing',horses:selected.horses,coats:selected.coats||[],_privateCode:code,_privateHost:selected.isHost===true,_privateOwnedHorseId:selected.auction?.ownHorseId};
   const finish=async winner=>{setFinishWinner(winner);try{const {race}=await raceStore.privateRace(user,code,'settle');accept(race);setSelected(race);setScreen('result');setFinishWinner(null);setError('');}catch(reason){setError(reason.message);}};
   if(showAuth)return <><button className="track-invite-return" onClick={()=>setShowAuth(false)}>← Back to private race</button><AuthScreen onLogin={account=>{setIdentity({...account,isGuest:false});setAuthReady(true);setShowAuth(false);setRefresh(value=>value+1);}}/></>;
   return <div className="track-app track-invite-app"><style>{GS}</style>
@@ -1965,8 +1965,16 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   );
 }
 
+const warmRaceHistories=new Map();
 function CountdownIntro({race,startTime,clock=gameNow}) {
   useEffect(()=>{stopBgMusic();},[]);
+  useEffect(()=>{
+    if(!race.id||race._privateCode)return;
+    return onSnapshot(doc(db,'raceRolls',race.id),snapshot=>{if(snapshot.exists()){
+      warmRaceHistories.set(race.id,snapshot.data());
+      if(warmRaceHistories.size>8)warmRaceHistories.delete(warmRaceHistories.keys().next().value);
+    }},()=>{});
+  },[race.id,race._privateCode]);
   return <RaceIntro raceId={race.id||race.code} condition={race.condition} startTime={startTime} clock={clock}/>;
 }
 
@@ -2657,7 +2665,7 @@ function MyBetsPanel({ username, uid, schedule, auctionSchedule, now, onClose, o
                     const raceId = race.bets[0].raceId;
                     const found = schedule.find(r=>r.id===raceId)||auctionSchedule.find(r=>r.id===raceId);
                     const entry=race.bets[0];
-                    setReplayRace(found || { id:raceId, name:race.raceName, type:race.raceType||"standard", horses:entry.horses, condition:entry.condition||"sunny", seed:entry.seed, engineVersion:entry.engineVersion||1, startTime:race.time||Date.now() });
+                    setReplayRace(found || { id:raceId, name:race.raceName, type:race.raceType||"standard", horses:entry.horses, condition:entry.condition||"sunny", seed:entry.seed, engineVersion:entry.engineVersion||1, openingSeconds:openingSeconds(entry), startTime:race.time||Date.now() });
                   }} style={{padding:"4px 10px",background:"rgba(173,187,162,0.1)",border:"1px solid #adbba233",borderRadius:7,color:"#adbba2",cursor:"pointer",fontSize:11,fontWeight:700,flexShrink:0}}>
                     📼 Replay
                   </button>
@@ -4198,11 +4206,11 @@ function RaceScreen(props) {
 
 function UnifiedRaceScreen({ race, user, bets, auctionOwners, onRaceEnd, isReplay, replayRolls, replayWinner, replaySpeedRef, replayControlRef, onReplayWinningRoll,
   chatMsgs, setChatMsgs, chatOpen, setChatOpen, chatUnread, setChatUnread }) {
-  const [saved,setSaved] = useState(null);
+  const [saved,setSaved] = useState(()=>warmRaceHistories.get(race.id)||null);
   const [invalid,setInvalid] = useState(false);
   const names = HORSES.map((_, id) => horseName(race,id));
   const startTime = isReplay ? 0 : raceStartAt(race);
-  const history = useMemo(() => isReplay ? {rolls:replayRolls,winner:replayWinner,engineVersion:race.engineVersion||1} : saved,[isReplay,replayRolls,replayWinner,race.engineVersion,saved]);
+  const history = useMemo(() => isReplay ? {rolls:replayRolls,winner:replayWinner,engineVersion:race.engineVersion||1,openingSeconds:openingSeconds(race)} : saved,[isReplay,replayRolls,replayWinner,race.engineVersion,race.openingSeconds,saved]);
 
   useEffect(()=>{
     if(isReplay||!race._privateCode)return;
@@ -4221,12 +4229,12 @@ function UnifiedRaceScreen({ race, user, bets, auctionOwners, onRaceEnd, isRepla
   useEffect(() => {
     if (isReplay) return;
     let active = true;
-    const localHistory = () => simulateRaceWithHistory(race.type,race.condition || "sunny",race.seed,race.engineVersion);
+    const localHistory = () => ({...simulateRaceWithHistory(race.type,race.condition || "sunny",race.seed,race.engineVersion),openingSeconds:openingSeconds(race)});
     const accept=result=>{if(!active)return;if(buildPlayback(result,ROLL_INTERVAL,TRACK_SPACES,TIEBREAK_SPACES,broadcastVoice,race.type,race.condition))setSaved(result);else setInvalid(true);};
     if(race._privateCode){accept(localHistory());return()=>{active=false;};}
     const unsubscribe=onSnapshot(doc(db,'raceRolls',race.id),snapshot=>{if(snapshot.exists())accept(snapshot.data());},()=>{if(active)setInvalid(true);});
     return()=>{active=false;unsubscribe();};
-  },[isReplay,race.id,race.type,race.condition,race.seed,race.engineVersion,race._privateCode]);
+  },[isReplay,race.id,race.type,race.condition,race.seed,race.engineVersion,race.openingSeconds,race._privateCode]);
 
   useEffect(() => {
     stopLobbyMusic(350);
@@ -4534,6 +4542,7 @@ function RaceReplayScreen({ race, onClose, clip='full' }) {
   const [unavailable,setUnavailable] = useState(false);
   const [winner,   setWinner]   = useState(null);
   const [replayVersion,setReplayVersion] = useState(race.engineVersion||1);
+  const [replayOpening,setReplayOpening] = useState(openingSeconds(race));
   const [speed,    setSpeed]    = useState(1);
   const [finished, setFinished] = useState(false);
   const speedRef = useRef(1);
@@ -4544,10 +4553,10 @@ function RaceReplayScreen({ race, onClose, clip='full' }) {
     setRolls(null);setUnavailable(false);setFinished(false);
     fbGetRaceRoll(race.id).then(rd=>{
       if(!active)return;
-      const result=rd||(Number.isFinite(race.seed)?simulateRaceWithHistory(race.type,race.condition||'sunny',race.seed,race.engineVersion):null);
+      const result=rd||(Number.isFinite(race.seed)?{...simulateRaceWithHistory(race.type,race.condition||'sunny',race.seed,race.engineVersion),openingSeconds:openingSeconds(race)}:null);
       if(result?.rolls?.length){
         replayControlRef.current={time:clip==='finish'?raceTimeline(result,ROLL_INTERVAL).winningRollAt/1000-.05:0,paused:false,speed:1,version:replayControlRef.current.version+1};
-        setRolls(result.rolls);setWinner(result.winner);setReplayVersion(result.engineVersion??race.engineVersion??1);
+        setRolls(result.rolls);setWinner(result.winner);setReplayVersion(result.engineVersion??race.engineVersion??1);setReplayOpening(openingSeconds(result));
       }
       else setUnavailable(true);
     }).catch(()=>{if(active)setUnavailable(true);});
@@ -4558,7 +4567,7 @@ function RaceReplayScreen({ race, onClose, clip='full' }) {
     const s = speed===1?2:1;
     setSpeed(s); speedRef.current=s;replayControlRef.current.speed=s;
   };
-  const watchWinningRoll=()=>{if(!rolls?.length)return;replayControlRef.current.time=raceTimeline({rolls,engineVersion:replayVersion},ROLL_INTERVAL).winningRollAt/1000-.05;replayControlRef.current.paused=false;replayControlRef.current.version++;setFinished(false);};
+  const watchWinningRoll=()=>{if(!rolls?.length)return;replayControlRef.current.time=raceTimeline({rolls,engineVersion:replayVersion,openingSeconds:replayOpening},ROLL_INTERVAL).winningRollAt/1000-.05;replayControlRef.current.paused=false;replayControlRef.current.version++;setFinished(false);};
 
   const rt = RACE_TYPES[race.type]||RACE_TYPES.standard;
 
@@ -4590,7 +4599,7 @@ function RaceReplayScreen({ race, onClose, clip='full' }) {
       {rolls && (
         <div style={{flex:1,overflowY:"auto",marginTop:0}}>
           <RaceScreen
-            race={{...race,engineVersion:replayVersion, startTime: Date.now() + 1200, nowMs: Date.now()}}
+            race={{...race,engineVersion:replayVersion,openingSeconds:replayOpening, startTime: Date.now() + 1200, nowMs: Date.now()}}
             bets={{}} totalPot={0}
             onRaceEnd={()=>{replayControlRef.current.paused=true;setFinished(true);}}
             user={null} chatMsgs={[]} setChatMsgs={()=>{}} chatOpen={false}
@@ -5115,7 +5124,7 @@ function App() {
       name:      privateRace.name,
       type:      privateRace.raceType || "standard",
       startTime: privateStartAt(privateRace),
-      condition: privateRace.condition || 'sunny', seed:privateRace.seed??privateSeed(privateRace.code), engineVersion:privateRace.engineVersion||1,
+      condition: privateRace.condition || 'sunny', seed:privateRace.seed??privateSeed(privateRace.code), engineVersion:privateRace.engineVersion||1, openingSeconds:openingSeconds(privateRace),
       status:    "racing",
       horses:    privateRace.horses,
       coats:     privateRace.coats||[],
