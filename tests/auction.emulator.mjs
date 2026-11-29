@@ -43,7 +43,7 @@ test('private auction callable protects guest identities, concurrent bids, bank 
       if(outcome.winner!==0){await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-outcome.winner*30000-1000});await act(host,'auctionBid',{horse:outcome.winner,amount:5});}
       await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-181000});
       const started=await act(host,'start');assert.equal(started.race.countdownSeconds,20);
-      const view=(await guest.call('readPrivateRooms')).races.AUCTQA;assert.equal(view.members.other.bets,undefined);assert.equal(view.oddsView,undefined);assert.equal(view.auction.phase,'complete');
+      const view=(await guest.call('readPrivateRooms')).races.AUCTQA;assert.equal(view.members.other.bets,undefined);assert.equal(view.oddsView.totalPool,12);assert.ok(view.oddsView.horses.every(row=>row.odds===6&&!('totalOnHorse' in row)));assert.equal(view.auction.phase,'complete');
       await db.doc('global/privateRaces').update({'races.AUCTQA.startedAt':Date.now()-1000000});
       const settled=await act(guest,'settle');assert.deepEqual(Object.keys(settled.race.memberResults),['guest']);assert.equal(settled.race.memberResults.guest.betPayout,6);
       raw=(await db.doc('global/privateRaces').get()).data().races.AUCTQA;

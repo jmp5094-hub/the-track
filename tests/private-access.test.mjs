@@ -37,7 +37,7 @@ test('ownership uses UID, including legacy memberships; usernames cannot grant o
 test('unreleased aggregates are absent, and release never reveals other individual entries',()=>{
   for(const countdownSeconds of [20,30]) {
     const room={...fixture(),started:true,startedAt:100000,countdownSeconds};
-    const reveal=100000+countdownSeconds*1000-10000;
+    const reveal=100000;
     assert.equal(privateRoomView(room,'guest-id',reveal-1).oddsView,undefined);
     const view=privateRoomView(room,'guest-id',reveal);
     assert.equal(view.oddsView.totalPool,81);

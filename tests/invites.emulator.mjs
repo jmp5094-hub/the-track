@@ -66,7 +66,7 @@ test('invite guests and accounts retain private, isolated and redeemable tickets
       assert.equal((await guest.call('previewPrivateInvite',{code:'FAMILY'})).race.viewerName,guest.member);
       await act(host,'lockJoins',{locked:false});
     });
-    await t.test('entries stay owner-only, odds stay hidden, and bank stays untouched',async()=>{
+    await t.test('entries stay owner-only, final odds publish at betting close, and bank stays untouched',async()=>{
       for(const client of [host,guest,other,account])await act(client,'confirm',{0:2,1:2,2:2,3:2,4:2,5:2});
       const view=(await guest.call('readPrivateRooms')).races.FAMILY;
       assert.deepEqual(view.members[guest.member].bets,{0:2,1:2,2:2,3:2,4:2,5:2});
@@ -75,7 +75,9 @@ test('invite guests and accounts retain private, isolated and redeemable tickets
       assert.equal((await host.call('readPrivateRooms')).races.FAMILY.members[guest.member].pot,12);
       await act(host,'start');
       const started=(await guest.call('readPrivateRooms')).races.FAMILY;
-      assert.equal(started.countdownSeconds,20);assert.equal(started.oddsView,undefined);
+      assert.equal(started.countdownSeconds,20);assert.equal(started.oddsView.totalPool,48);
+      assert.ok(started.oddsView.horses.every(row=>row.odds===6&&!('totalOnHorse' in row)));
+      assert.equal(started.members.host.bets,undefined);
       await assert.rejects(()=>act(guest,'confirm',{0:100}),/closed/);
       await assert.rejects(()=>outsider.call('joinPrivateInvite',{code:'FAMILY',token,name:'Late guest'}),/started/);
       await db.doc('global/privateRaces').update({'races.FAMILY.startedAt':Date.now()-900000});

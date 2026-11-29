@@ -1,4 +1,3 @@
-import {privateStartAt} from './race-timing.mjs';
 import {privateAuctionView} from './private-auction.mjs';
 
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>value?.[key]!==undefined).map(key=>[key,value[key]]));
@@ -32,9 +31,9 @@ export function privateRoomView(race,uid,now=Date.now()) {
       .filter(([name])=>isHost||race.members?.[name]?.uid===uid)
       .map(([name,receipt])=>[name,pick(receipt,['redeemedAt','redeemedByRole'])]));
   }
-  // Preserve the existing reveal time, but withhold the aggregate on the server
-  // instead of sending it to a guest and hiding it with a CSS blur.
-  if(isHost||race.finished||(race.started&&Number.isFinite(race.startedAt)&&now>=privateStartAt(race)-10000)) {
+  // Final aggregate odds become public when betting closes, for the entire
+  // countdown. Individual entries remain scoped to their owner and the host.
+  if(isHost||race.finished||(race.started&&Number.isFinite(race.startedAt)&&now>=race.startedAt)) {
     const members=Object.values(race.members||{});
     const totalPool=members.reduce((n,m)=>n+(Number(m.pot)||0),0);
     view.oddsView={totalPool,horses:Array.from({length:6},(_,id)=>{

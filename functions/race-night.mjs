@@ -34,7 +34,10 @@ export function nightDisplayRound(race,now){
   const view=pick(race,['code','name','roundNumber','raceType','condition','entryMode','horses','engineVersion','started','startedAt','countdownSeconds','finished','winner']);
   if(race.started&&now>=privateStartAt(race))view.seed=race.seed;
   const scoped=privateRoomView(race,race.hostUid,now);
-  if(race.started&&now>=privateStartAt(race)-10000)view.odds=scoped.oddsView?.horses.map(({id,odds})=>({id,odds}));
+  if(race.started&&now>=race.startedAt){
+    view.odds=scoped.oddsView?.horses.map(({id,odds})=>({id,odds}));
+    view.totalPool=scoped.oddsView?.totalPool;
+  }
   if(scoped.auction)view.auction=scoped.auction;
   if(view.auction)delete view.auction.ownHorseId;
   return view;

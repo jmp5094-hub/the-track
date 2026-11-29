@@ -12,10 +12,11 @@ test('TV projection exposes no player entries, tickets, UIDs, or host capabiliti
   const race=newNightRound(night,1,{name:'TV QA',raceType:'standard',condition:'sunny',entryMode:'bets',horses:['A','B','C','D','E','F']},1000);
   race.members.Sarah.bets={1:12345};race.members.Sarah.pot=12345;race.memberResults={Sarah:{payout:12345}};race.redemptions={Sarah:{redeemedAt:1,redeemedByUid:'host'}};race.inviteToken='x'.repeat(32);race.displayToken='y'.repeat(32);
   assert.equal(nightRoundView(race,'guest',2000).seed,undefined);
-  for(const time of [2000,15000,25000,100000]){
+  for(const time of [2000,3000,15000,25000,100000]){
     race.started=time>2000;race.startedAt=3000;race.countdownSeconds=20;race.finished=time===100000;race.winner=race.finished?1:null;
     const view=nightDisplayRound(race,time);for(const field of ['members','memberResults','redemptions','hostUid','hostUsername','inviteToken','displayToken','isHost','fundingMode'])assert.equal(view[field],undefined);
-    assert.equal(JSON.stringify(view).includes('12345'),false);assert.equal(view.seed!==undefined,time>=23000);assert.equal(view.odds!==undefined,time>=13000);
+    assert.equal(view.totalPool,time>=3000?12345:undefined);assert.equal(view.seed!==undefined,time>=23000);assert.equal(view.odds!==undefined,time>=3000);
+    assert.ok(!view.odds||view.odds.every(row=>!('totalOnHorse' in row)));
   }
 });
 test('invalid Race Night formats and conditions are rejected before creating a room',()=>{
