@@ -1704,9 +1704,12 @@ function genRaceCode() {
 }
 
 function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
-  const [tab,      setTab]    = useState("browse"); // browse | create | join
+  const [tab,      setTab]    = useState("browse"); // browse | create | join | room
   const [code,     setCode]   = useState("");
   const [joinCode, setJoinCode]= useState("");
+  const [joining, setJoining] = useState(false);
+  const joiningRef = useRef(false);
+  const [openedRace, setOpenedRace] = useState(null);
   const [raceName, setRaceName]= useState("");
   const [raceType, setRaceType]= useState("standard");
   const [selCond,  setSelCond]  = useState("sunny");
@@ -1733,6 +1736,7 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
     load();return()=>{cancelled=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',resume);};
   },[user.uid,refresh]);
   const myRaces=roomsLoaded?visiblePrivateRooms(allRaces,roomNow):[];
+  const currentRoom=openedRace&&(allRaces[openedRace.code]||openedRace);
   const tick = ()=>setRefresh(r=>r+1);
 
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),3000);};
@@ -1755,8 +1759,17 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   };
 
   const joinRace=async()=>{
+    if(joiningRef.current)return;
     const c=joinCode.trim().toUpperCase();if(!c){showFlash('Enter a race code',false);return;}
-    try{await raceStore.privateRace(user,c,'join');setJoinCode('');tick();showFlash('Joined race '+c);}catch(e){showFlash(e.message,false);}
+    joiningRef.current=true;setJoining(true);setFlash(null);
+    try{
+      const {race}=await raceStore.privateRace(user,c,'join');
+      if(auth.currentUser?.uid!==user.uid)return;
+      savePrivateRaces({...getPrivateRaces(),[race.code]:race},user.uid);
+      setAllRaces(races=>({...races,[race.code]:race}));
+      setOpenedRace(race);setJoinCode('');setTab('room');tick();
+    }catch(e){showFlash(e.message,false);}
+    finally{joiningRef.current=false;setJoining(false);}
   };
 
   const tabS=(id,lbl,icon)=>(
@@ -1784,6 +1797,13 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
           {tabS("join","Join","🔑")}
           {tabS("browse","Races","🏇")}
         </nav>
+
+        {tab==="room"&&currentRoom&&(
+          <section aria-label="Joined private race">
+            <button type="button" onClick={()=>setTab("browse")} style={{background:"none",border:"none",color:"#adbba2",padding:"0 0 14px",cursor:"pointer",fontSize:12}}>← All races</button>
+            <PrivateRaceCard key={currentRoom.code} race={currentRoom} user={user} onUpdate={tick} onLaunch={onLaunchPrivateRace} onClose={onClose}/>
+          </section>
+        )}
 
         {/* BROWSE — my races */}
         {tab==="browse"&&(
@@ -1851,14 +1871,13 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
         {/* JOIN */}
         {tab==="join"&&(
           <div>
-            <div className="track-private-join">
+            <form className="track-private-join" onSubmit={e=>{e.preventDefault();joinRace();}} aria-busy={joining}>
               <label htmlFor="track-private-code" style={{color:"#c4cbb7",fontSize:11,letterSpacing:2}}>ENTER RACE CODE</label>
-              <input id="track-private-code" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123"
+              <input id="track-private-code" disabled={joining} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123"
                 style={{padding:"13px 16px",background:"rgba(255,255,255,0.05)",border:"1px solid #adbba233",borderRadius:8,color:"#fff",fontSize:20,outline:"none",fontFamily:"var(--track-label)",letterSpacing:4,textAlign:"center"}}
-                onFocus={e=>e.target.style.borderColor="#adbba2"} onBlur={e=>e.target.style.borderColor="#adbba233"}
-                onKeyDown={e=>e.key==="Enter"&&joinRace()}/>
-              <button onClick={joinRace} style={{padding:"13px 22px",borderRadius:8,border:"none",background:"linear-gradient(135deg,#adbba2,#405c48)",color:"#fff",cursor:"pointer",fontFamily:"var(--track-label)",fontWeight:700,fontSize:13,whiteSpace:"nowrap"}}>JOIN</button>
-            </div>
+                onFocus={e=>e.target.style.borderColor="#adbba2"} onBlur={e=>e.target.style.borderColor="#adbba233"}/>
+              <button type="submit" disabled={joining} style={{padding:"13px 22px",borderRadius:8,border:"none",background:"linear-gradient(135deg,#adbba2,#405c48)",color:"#fff",cursor:joining?"wait":"pointer",opacity:joining?0.65:1,fontFamily:"var(--track-label)",fontWeight:700,fontSize:13,whiteSpace:"nowrap"}}>{joining?'JOINING…':'JOIN'}</button>
+            </form>
             <p style={{color:"#c4cbb7",fontSize:12,textAlign:"center"}}>Ask the race host for their 6-character code</p>
           </div>
         )}
