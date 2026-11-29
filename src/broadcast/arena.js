@@ -1,6 +1,7 @@
 import { clamp, lane, smooth, SILKS, GO, SPACE, LEADER_START, COURSE_MIN, COURSE_MAX, TRACK_FINISH } from './playback.mjs';
+import {decorateChristmasArena} from './christmas';
 
-export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, horseRig }) {
+export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, horseRig,theme='classic' }) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
   const geo = {
     sphere: new T.SphereGeometry(1, 18, 12), box: new T.BoxGeometry(1,1,1),
@@ -186,6 +187,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     }
   }
 
+  if(theme==='christmas')decorateChristmasArena(T,scene,{minimum:COURSE_MIN,maximum:COURSE_MAX,gateGroup,finishGroup,gateX:doorX,finishX:TRACK_FINISH});
   const shadowMat = new T.MeshBasicMaterial({map:tex(shadowCanvas),transparent:true,opacity:.72,depthWrite:false});
   const boots = standard('#272523',{roughness:.65});
   const pants = standard('#e6decd',{roughness:.92});

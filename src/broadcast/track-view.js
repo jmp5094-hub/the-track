@@ -3,9 +3,11 @@ import { buildArena } from './arena';
 import { loadRacehorse, makeRacehorseFactory,preloadRacehorse } from './racehorse';
 import { dirtTexture, letterTexture, shadowTexture } from './textures';
 import { shotAt } from './playback.mjs';
+import {raceTheme} from '../../functions/race-theme.mjs';
 export const preloadTrackView=preloadRacehorse;
 
-export async function createTrackView(container) {
+export async function createTrackView(container,{theme='classic'}={}) {
+  theme=raceTheme(theme);
   const asset = await loadRacehorse();
   const renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -17,7 +19,7 @@ export async function createTrackView(container) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const arena = buildArena(THREE, scene, {
     dirtCanvas:dirtTexture(), letterCanvas:letterTexture, shadowCanvas:shadowTexture(),
-    horseRig:makeRacehorseFactory(THREE,asset,letterTexture),
+    horseRig:makeRacehorseFactory(THREE,asset,letterTexture,theme),theme,
   });
   const lost = event => { event.preventDefault(); container.dataset.contextLost = 'true'; };
   const restored = () => { delete container.dataset.contextLost; };
@@ -56,6 +58,7 @@ export async function createTrackView(container) {
         for (const entry of Object.values(material)) if (entry?.isTexture) resources.add(entry);
       }
       if (node.skeleton) resources.add(node.skeleton);
+      if (node.isInstancedMesh) resources.add(node);
     });
     for (const resource of resources) resource.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',lost);

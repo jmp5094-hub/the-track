@@ -6,6 +6,7 @@ import {privateStartAt} from './race-timing.mjs';
 import {RACE_FORMATS,validConditions,ENGINE_VERSION} from './race-rules.mjs';
 import {guestName,availableMemberName,validInviteToken} from './private-invites.mjs';
 import {isGuestRequest,requireAccount} from './account-access.mjs';
+import {raceTheme,validateRaceTheme} from './race-theme.mjs';
 
 const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
 const uidOf=request=>request.auth?.uid||fail('unauthenticated','Sign in or enter your name to join');
@@ -15,7 +16,7 @@ const pick=(value,fields)=>Object.fromEntries(fields.filter(k=>value?.[k]!==unde
 export function nightRaceConfig(input={}){
   if(!input||typeof input!=='object'||Array.isArray(input))fail('invalid-argument','Choose your race settings');
   if(typeof input.name!=='string'||!input.name.trim()||input.name.length>120||!Object.hasOwn(RACE_FORMATS,input.raceType)||!validConditions(input.raceType).includes(input.condition)||!['bets','auction'].includes(input.entryMode))fail('invalid-argument','Choose a race name, type and entry style');
-  return {name:input.name.trim(),raceType:input.raceType,condition:input.condition,entryMode:input.entryMode,
+  return {name:input.name.trim(),raceType:input.raceType,condition:input.condition,entryMode:input.entryMode,theme:validateRaceTheme(input.theme),
     horses:Array.from({length:6},(_,i)=>String(input.horses?.[i]||'Runner '+(i+1)).slice(0,80))};
 }
 export function newNightRound(night,number,config,now){
@@ -32,7 +33,7 @@ export function nightRoundView(race,uid,now){
 }
 export function nightDisplayRound(race,now){
   if(!race)return null;
-  const view=pick(race,['code','name','roundNumber','raceType','condition','entryMode','horses','engineVersion','openingSeconds','started','startedAt','countdownSeconds','finished','winner']);
+  const view=pick(race,['code','name','roundNumber','raceType','condition','entryMode','theme','horses','engineVersion','openingSeconds','started','startedAt','countdownSeconds','finished','winner']);
   if(race.started&&now>=privateStartAt(race))view.seed=race.seed;
   const scoped=privateRoomView(race,race.hostUid,now);
   if(!race.started)view.readiness=privateReadiness(race);
@@ -86,7 +87,10 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
       }
       if(view==='preview'){
         if(!member&&(!validInviteToken(given)||given!==night.inviteToken))fail('not-found','This private room link is unavailable');
-        return {serverNow:now,preview:{code,name:night.name,hostName:night.hostUsername,canJoin:!night.closed},...(member?await response(code,uid):{})};
+        const scoped=member?await response(code,uid):null;
+        const current=scoped?scoped.race:roundFrom(await roundRef(code,night.roundNumber).get());
+        const theme=raceTheme(current?.theme);
+        return {serverNow:now,preview:{code,name:night.name,hostName:night.hostUsername,canJoin:!night.closed,theme},...scoped};
       }
       if(!member)fail('permission-denied','This private room is private');
       if(view==='tickets'){

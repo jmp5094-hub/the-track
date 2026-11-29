@@ -2,6 +2,8 @@ import {useRef,useState} from 'react';
 import {horseLabel} from '../data/horse-label.mjs';
 import {SILKS} from '../broadcast/playback.mjs';
 import './race-night.css';
+import {ThemeBadge} from './RaceTheme';
+import {raceTheme} from '../../functions/race-theme.mjs';
 const amount=value=>Number(value||0).toLocaleString('en-US',{maximumFractionDigits:2});
 export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false}){
   const [draft,setDraft]=useState(()=>({...member?.bets})),[editing,setEditing]=useState(!member?.confirmed),[pending,setPending]=useState(false),[error,setError]=useState('');const busy=useRef(false);
@@ -16,5 +18,5 @@ export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false}){
 }
 export function PrivateCelebration({race,result,display=false}){
   const won=Number(result?.payout)>0,winner=race.winner;
-  return <section className={'night-celebration'+(won?' is-personal-win':'')} style={{'--silk':SILKS[winner]}} aria-label={won?'Your winning celebration':'Race winner'}><div className="night-winner-number" aria-hidden="true">{winner+1}</div><p className="track-kicker">{won?'Your ticket won!':display?'First across the wire':'Race complete'}</p><h2>{horseLabel(winner,race.horses?.[winner])}</h2><p>{won?<>Your prize <strong>{amount(result.payout)}</strong></>:display?'What a finish.':'Thanks for racing with us.'}</p>{won&&<span>Show your winning ticket to the host below.</span>}</section>;
+  return <section className={'night-celebration'+(won?' is-personal-win':'')} style={{'--silk':SILKS[winner]}} aria-label={won?'Your winning celebration':'Race winner'} data-race-theme={raceTheme(race.theme)}><ThemeBadge theme={race.theme}/><div className="night-winner-number" aria-hidden="true">{winner+1}</div><p className="track-kicker">{won?'Your ticket won!':display?'First across the wire':'Race complete'}</p><h2>{horseLabel(winner,race.horses?.[winner])}</h2><p>{won?<>Your prize <strong>{amount(result.payout)}</strong></>:display?'What a finish.':'Thanks for racing with us.'}</p>{won&&<span>Show your winning ticket to the host below.</span>}</section>;
 }

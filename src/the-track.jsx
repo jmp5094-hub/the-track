@@ -1,6 +1,8 @@
 import {PrivateReadyBoard,confirmPrivateStart} from './site/PrivateReadyBoard';
 import {horseLabel} from './data/horse-label.mjs';
 import {PrivateAuction} from './site/PrivateAuction';
+import {raceTheme} from '../functions/race-theme.mjs';
+import {HolidayTrim} from './site/RaceTheme';
 import RaceNight,{RaceNightLauncher,RaceSetup,ContinuePrivateRace,raceNightUrl} from './site/RaceNight';
 import {PrivateBetting,PrivateCelebration} from './site/PrivateBetting';
 import {PrivateHostOdds} from './site/PrivateHostOdds';
@@ -1786,10 +1788,10 @@ function PrivateInviteScreen({code,token}){
   const update=next=>{if(next?.code)accept(next);setRefresh(value=>value+1);};
   const user=identity&&{...identity,username:room?.viewerName||identity.username||name};
   const launch=next=>{setSelected(next);setScreen(next.finished?'result':'race');};
-  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,openingSeconds:openingSeconds(selected),status:'racing',horses:selected.horses,coats:selected.coats||[],_privateCode:code,_privateHost:selected.isHost===true,_privateOwnedHorseId:selected.auction?.ownHorseId};
+  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',theme:raceTheme(selected.theme),seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,openingSeconds:openingSeconds(selected),status:'racing',horses:selected.horses,coats:selected.coats||[],_privateCode:code,_privateHost:selected.isHost===true,_privateOwnedHorseId:selected.auction?.ownHorseId};
   const finish=async winner=>{setFinishWinner(winner);try{const {race}=await raceStore.privateRace(user,code,'settle');accept(race);setSelected(race);setScreen('result');setFinishWinner(null);setError('');}catch(reason){setError(reason.message);}};
   if(showAuth)return <><button className="track-invite-return" onClick={()=>setShowAuth(false)}>← Back to private race</button><AuthScreen onLogin={account=>{setIdentity({...account,isGuest:false});setAuthReady(true);setShowAuth(false);setRefresh(value=>value+1);}}/></>;
-  return <div className="track-app track-invite-app"><style>{GS}</style>
+  return <div className="track-app track-invite-app" data-race-theme={raceTheme(room?.theme||preview?.theme)}><HolidayTrim theme={room?.theme||preview?.theme}/><style>{GS}</style>
     <header className="track-invite-header"><TrackWordmark/>{identity&&!identity.isGuest?<a href={isolatedQA?'/?qa=1':'/'}>My account</a>:<button onClick={()=>setShowAuth(true)}>Sign in / create account</button>}</header>
     {error&&<div className="track-invite-error" role="alert">{error} <button onClick={()=>finishWinner!==null?finish(finishWinner):setRefresh(value=>value+1)}>Retry</button></div>}
     {screen==='race'&&synthetic?<RaceScreen race={synthetic} user={null} bets={room?.members?.[room.viewerName]?.bets||{}} auctionOwners={room?.auction?.owners} onRaceEnd={finish}/>:
@@ -2030,7 +2032,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,ini
 
   // ── COUNTDOWN SCREEN — shown to everyone once race.started=true ──────────────
   if(race.started && !race.finished && countdown !== null) {
-    return <PrivateStage host={isHost}><PrivateGate race={race} host={isHost}/></PrivateStage>;
+    return <PrivateStage host={isHost} theme={race.theme}><PrivateGate race={race} host={isHost}/></PrivateStage>;
   }
 
   return (
@@ -4245,7 +4247,7 @@ function UnifiedRaceScreen({ race, user, bets, auctionOwners, onRaceEnd, isRepla
   if (invalid || (isReplay && history && !buildPlayback(history,ROLL_INTERVAL,TRACK_SPACES,TIEBREAK_SPACES,broadcastVoice,race.type,race.condition))) return <section className="track-race-unavailable"><h1>{race.name}</h1><p>This race history is unavailable. Its recorded result is preserved.</p><button className="track-primary" onClick={()=>window.location.reload()}>Retry loading</button></section>;
   if(race._privateCode){
     const content=<Broadcast {...{race,history,names,startTime}} interval={ROLL_INTERVAL} spaces={TRACK_SPACES} tieSpaces={TIEBREAK_SPACES} clock={privateRaceNow} onFinish={onRaceEnd} replay={isReplay} speedRef={replaySpeedRef} controlRef={replayControlRef} silent={race._privateHost!==true} presentation={race._privateHost===true?'host':'guest'} privateTicket={race._privateHost===true?null:{bets,ownedHorseId:race._privateOwnedHorseId}}/>;
-    return isReplay?<div className="cast-replay">{content}</div>:<PrivateStage host={race._privateHost===true}>{content}</PrivateStage>;
+    return isReplay?<div className="cast-replay">{content}</div>:<PrivateStage host={race._privateHost===true} theme={race.theme}>{content}</PrivateStage>;
   }
   return <>
     <Broadcast {...{race,history,names,startTime}} interval={ROLL_INTERVAL} spaces={TRACK_SPACES}
@@ -4326,7 +4328,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
   const totalPool= pr.oddsView?.totalPool||0;
   const myResult = results[pr.viewerName||user?.username]||{};
   if(pr.isHost&&replaying)return <RaceReplayScreen race={race} clip="finish" onClose={()=>setReplaying(false)}/>;
-  if(pr.isHost)return <PrivateStage host><PrivateCelebration race={{...pr,winner}} display/><footer className="cast-host-bar"><button onClick={()=>setReplaying(true)}>Watch the winning roll</button><button onClick={()=>setHostTickets(true)}>Private tickets</button><ContinuePrivateRace race={pr} api={raceStore} makeHorses={pickHorseNames} qa={isolatedQA}/><button className="cast-start" onClick={onLobby}>{backLabel}</button></footer>{hostTickets&&<PrivateDialog title="Private prize tickets" onClose={()=>setHostTickets(false)}><PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/></PrivateDialog>}</PrivateStage>;
+  if(pr.isHost)return <PrivateStage host theme={pr.theme}><PrivateCelebration race={{...pr,winner}} display/><footer className="cast-host-bar"><button onClick={()=>setReplaying(true)}>Watch the winning roll</button><button onClick={()=>setHostTickets(true)}>Private tickets</button><ContinuePrivateRace race={pr} api={raceStore} makeHorses={pickHorseNames} qa={isolatedQA}/><button className="cast-start" onClick={onLobby}>{backLabel}</button></footer>{hostTickets&&<PrivateDialog title="Private prize tickets" onClose={()=>setHostTickets(false)}><PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/></PrivateDialog>}</PrivateStage>;
 
 
   return (
@@ -5124,7 +5126,7 @@ function App() {
       name:      privateRace.name,
       type:      privateRace.raceType || "standard",
       startTime: privateStartAt(privateRace),
-      condition: privateRace.condition || 'sunny', seed:privateRace.seed??privateSeed(privateRace.code), engineVersion:privateRace.engineVersion||1, openingSeconds:openingSeconds(privateRace),
+      condition: privateRace.condition || 'sunny', theme:raceTheme(privateRace.theme), seed:privateRace.seed??privateSeed(privateRace.code), engineVersion:privateRace.engineVersion||1, openingSeconds:openingSeconds(privateRace),
       status:    "racing",
       horses:    privateRace.horses,
       coats:     privateRace.coats||[],

@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, mix, smooth, GO, SILKS } from './playback.mjs';
+import {christmasHat} from './christmas';
 const MODEL_SCALE = .895;
 const COAT_TONES = [null, '#b7b1a4', null, '#a34d2b', '#241b19', '#695043'];
 const COAT_MIX = [0, .77, 0, .39, .73, .48];
@@ -26,7 +27,7 @@ export async function loadRacehorse() {
   return { model: gltf.scene, gallop, idle };
 }
 
-export function makeRacehorseFactory(T, asset, letterCanvas) {
+export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic') {
   function recolor(geometry, id) {
     const source = geometry.getAttribute('color');
     if (!source || !COAT_MIX[id]) return geometry;
@@ -73,6 +74,7 @@ export function makeRacehorseFactory(T, asset, letterCanvas) {
         mesh.material.color.set('#ffffff');
       }
     });
+    if(theme==='christmas')model.getObjectByName('Head')?.add(christmasHat(T,id%2===1));
     const spine = model.getObjectByName('Spine');
     const mixer = new T.AnimationMixer(model);
     const gallop = mixer.clipAction(asset.gallop).play();

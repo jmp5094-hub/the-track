@@ -16,6 +16,8 @@ import {raceAudio} from './audio-session';
 import './broadcast.css';
 import './race-layout.css';
 import {FullscreenButton} from '../site/PrivateStage';
+import {raceTheme} from '../../functions/race-theme.mjs';
+import {ThemeBadge} from '../site/RaceTheme';
 
 const readPreference=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const savePreference=(key,value)=>{try{localStorage.setItem(key,String(value));}catch{}};
@@ -55,6 +57,7 @@ export function RaceField({frame,names,follow,onFollow,flat=false,interactive=tr
 export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,names:rawNames,clock=Date.now,startTime=0,replay=false,
   speedRef,onFinish=()=>{},effects={},owners,bets={},
   controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV',presentation='personal',privateTicket=null}){
+  const theme=raceTheme(race.theme);
   const names=rawNames.map((name,id)=>horseLabel(id,name));
   const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition),[history,interval,spaces,tieSpaces,race.type,race.condition]);
   const savedKey='track-follow-'+race.id;
@@ -123,11 +126,11 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   useEffect(()=>{
     if(viewMode==='board'){setViewStatus('board');return;}
     let cancelled=false;setViewStatus('loading');
-    import('./track-view').then(({createTrackView})=>createTrackView(container.current)).then(scene=>{
+    import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme})).then(scene=>{
       if(cancelled){scene.dispose();return;}view.current=scene;setViewStatus('ready');
     }).catch(()=>{if(!cancelled)setViewStatus('fallback');});
     return()=>{cancelled=true;view.current?.dispose();view.current=null;};
-  },[viewMode]);
+  },[viewMode,theme]);
 
   useEffect(()=>{
     if(!playback)return;
@@ -218,8 +221,8 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const flat=viewMode==='board'||viewStatus!=='ready'||frame?.contextLost;
   const stageLayout=true;
   const openingText=frame?.index<0&&!frame?.countdown?(frame.launched?"And they're off!":'At the gate. Ready for the start.'):null;
-  if(shared)return <section className={'cast-race'+(hostPresentation?' is-host-race':' is-board-race')+(hostPresentation&&flat?' is-board-fallback':'')} aria-label={hostPresentation?'Whole-field race broadcast':'Numbered race board'} data-roll={frame?.index} data-phase={frame?.tiePending?'tie-announcement':frame?.tiebreak?'roll-off':'race'}>
-    <header className="cast-heading"><div><p>{replay?'Finish replay':frame?.tiebreak?frame.tieSpaces+'-space roll-off · Matching numbers only':(frame?.formatLabel||race.type)+' · '+(race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear')}</p><h1>{race.name}</h1></div><div className="cast-tools">{hostPresentation?<><AudioControls compact/><FullscreenButton/></>:<span>Live with the host</span>}</div></header>
+  if(shared)return <section className={'cast-race'+(hostPresentation?' is-host-race':' is-board-race')+(hostPresentation&&flat?' is-board-fallback':'')} aria-label={hostPresentation?'Whole-field race broadcast':'Numbered race board'} data-race-theme={theme} data-roll={frame?.index} data-phase={frame?.tiePending?'tie-announcement':frame?.tiebreak?'roll-off':'race'}>
+    <header className="cast-heading"><div><p>{replay?'Finish replay':frame?.tiebreak?frame.tieSpaces+'-space roll-off · Matching numbers only':(frame?.formatLabel||race.type)+' · '+(race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear')}</p><h1>{race.name}</h1><ThemeBadge theme={theme}/></div><div className="cast-tools">{hostPresentation?<><AudioControls compact/><FullscreenButton/></>:<span>Live with the host</span>}</div></header>
     <div className="cast-race-body"><div className="cast-course">
       {hostPresentation&&<div ref={container} className="tv-viewport" aria-hidden="true"/>}
       {frame&&flat&&<div className="cast-board"><RaceField {...{frame,names}} follow={-1} flat interactive={false}/></div>}
@@ -229,8 +232,8 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     <footer className="cast-race-footer"><span>{frame?.done?'Winner':leaders.length>1?'Leaders':'Leader'} <strong>{frame?.done?names[frame.winner]:leadLabel}</strong></span>{hostPresentation&&<><p className="cast-race-caption" title={summary}>{frame?.cue?.text||openingText||summary}</p><small>Horses: <a href="https://vinish.dev/free-3d-models/horses">vinish.dev</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></small></>}</footer>
     {!hostPresentation&&privateTicket&&<LivePrivateBets ticket={privateTicket} names={names}/>}
   </section>;
-  return <section ref={broadcastRef} className={'track-broadcast is-race-stage'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')+(compact?' is-compact-race':'')+(expanded?' is-expanded':'')+(runnersOpen?' has-runners-open':'')} aria-label="Race broadcast" data-roll={frame?.index} data-phase={frame?.tiePending?'tie-announcement':frame?.tiebreak?'roll-off':frame?.index<0?'opening':'race'}>
-    <header className="tv-heading"><div><p>{isPrivate?(nightMode?'Private Race Night':'Private play money · bank not used'):exhibition?'Exhibition replay':replay?'Replay':'Live at The Track'} · {frame?.tiebreak?`${frame.tieSpaces}-space roll-off · Matching numbers only`:<>{frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</>}</p><h1>{race.name}</h1></div>
+  return <section ref={broadcastRef} className={'track-broadcast is-race-stage'+(replay?' is-replay':'')+(exhibition?' is-exhibition':'')+(frame?.paused?' is-paused':'')+(flat?' is-board':'')+(compact?' is-compact-race':'')+(expanded?' is-expanded':'')+(runnersOpen?' has-runners-open':'')} aria-label="Race broadcast" data-race-theme={theme} data-roll={frame?.index} data-phase={frame?.tiePending?'tie-announcement':frame?.tiebreak?'roll-off':frame?.index<0?'opening':'race'}>
+    <header className="tv-heading"><div><p>{isPrivate?(nightMode?'Private Race Night':'Private play money · bank not used'):exhibition?'Exhibition replay':replay?'Replay':'Live at The Track'} · {frame?.tiebreak?`${frame.tieSpaces}-space roll-off · Matching numbers only`:<>{frame?.formatLabel||race.type} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</>}</p><h1>{race.name}</h1><ThemeBadge theme={theme}/></div>
       <div className="tv-tools"><select aria-label="Race view" value={viewMode} onChange={e=>{setViewMode(e.target.value);savePreference('track-view',e.target.value);}}><option value="field">Whole field 3D</option><option value="board">Board view</option></select>
         {silent?<span className="night-audio-routing">{silentLabel}</span>:<AudioControls compact={stageLayout}/>}
         {stageLayout&&!flat&&<button ref={runnersButton} className="tv-runners-toggle" type="button" aria-expanded={runnersOpen} aria-controls={runnersId} onClick={()=>setRunnersOpen(open=>!open)}>Runners</button>}

@@ -12,6 +12,8 @@ import {AudioControls} from '../broadcast/AudioControls';
 import {raceAudio} from '../broadcast/audio-session';
 import './private-stage.css';
 import {useRacePreparation} from '../broadcast/race-preparation';
+import {raceTheme} from '../../functions/race-theme.mjs';
+import {HolidayTrim,ThemeBadge} from './RaceTheme';
 
 export function FullscreenButton(){
   const [full,setFull]=useState(Boolean(document.fullscreenElement));
@@ -19,7 +21,7 @@ export function FullscreenButton(){
   if(!document.fullscreenEnabled)return null;
   return <button className="cast-button" onClick={()=>{const task=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();task?.catch(()=>{});}}>{full?'Exit fullscreen':'Fullscreen'}</button>;
 }
-export function PrivateStage({children,host=false}){
+export function PrivateStage({children,host=false,theme}){
   const root=useRef(null);
   useEffect(()=>{
     raceAudio.setLobby(false);
@@ -27,7 +29,7 @@ export function PrivateStage({children,host=false}){
     for(const node of document.body.children)if(node!==root.current&&!node.classList.contains('track-audio-panel')){hidden.push([node,node.inert]);node.inert=true;}
     return()=>{document.body.style.overflow=overflow;hidden.forEach(([node,inert])=>{node.inert=inert;});};
   },[]);
-  return createPortal(<section ref={root} className={'track-app private-stage'+(host?' is-host-stage':' is-player-stage')} aria-label={host?'Host race presentation':'Your race board'}>{children}</section>,document.body);
+  return createPortal(<section ref={root} className={'track-app private-stage'+(host?' is-host-stage':' is-player-stage')} aria-label={host?'Host race presentation':'Your race board'} data-race-theme={raceTheme(theme)}><HolidayTrim theme={theme}/>{children}</section>,document.body);
 }
 export function PrivateDialog({title,onClose,children}){
   const dialog=useRef(null),close=useRef(null);
@@ -46,7 +48,7 @@ export function PrivateGate({race,host=false,children,waitingContent,clock=priva
   const rows=starting?presentation.rows:race.horses.map((name,id)=>({name,id}));
   const backed=presentation.rows.filter(row=>row.odds!==null),favorite=backed[0]?.odds,longshot=backed.at(-1)?.odds;
   return <section className="cast-gate" data-private-countdown={starting?remaining:undefined}>
-    <header className="cast-heading"><div><p>{RACE_FORMATS[race.raceType]} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</p><h1>{race.name}</h1></div><div className="cast-tools">{host&&<><AudioControls/><FullscreenButton/></>}</div></header>
+    <header className="cast-heading"><div><p>{RACE_FORMATS[race.raceType]} · {race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear'}</p><h1>{race.name}</h1><ThemeBadge theme={race.theme}/></div><div className="cast-tools">{host&&<><AudioControls/><FullscreenButton/></>}</div></header>
     <div className="cast-gate-body"><div className="cast-intro">
       {starting?<><p className="track-kicker">Final odds · Favorite to long shot</p><div className="cast-start-clock"><strong className="cast-countdown" aria-label="Seconds until the start">{remaining}</strong><span>seconds to the start</span></div><div className={'cast-pot'+(cue?.key==='pot'?' is-calling':'')} aria-label="Total pot"><span>Total pot</span><strong>{presentation.ready?potLabel(presentation.totalPot):'—'}</strong>{race.entryMode==='auction'&&presentation.ready&&<small>Betting {potLabel(presentation.bettingPot)} · Auction {potLabel(presentation.auctionPot)}</small>}</div><p className="cast-odds-caption" data-odds-cue={cue?.key||''}>{cue?.text||'Betting closed. The field is heading to the gate.'}</p><small>Returns include your stake{race.entryMode==='auction'?' · Odds use the betting pool':''}.</small></>:waitingContent||<><p className="track-kicker">{host?'Your screen is the big screen':'Ready for the next race'}</p><h2>Meet the field.</h2><p>{host?'Mirror this phone to your TV. The race and commentary play here.':'Watch the TV and follow the numbered board here.'}</p></>}
     </div><div className="cast-field-card" aria-label="Runners and final odds">{rows.map(({name,id,odds})=><div key={id} data-horse-id={id} className={starting&&cue?.horseId===id?'is-calling':''} aria-current={starting&&cue?.horseId===id?'true':undefined}><b style={{'--silk':SILKS[id]}}>{id+1}</b><strong>{horseLabel(id,name)}</strong><span>{starting&&presentation.ready?<><em>{odds!==null?odds.toFixed(2)+'×':'Unbacked'}</em><small>{odds===null?'No bets placed':odds===favorite?(backed.filter(r=>r.odds===favorite).length>1?'Joint favorite':'Favorite'):odds===longshot?'Long shot':'Final return'}</small></>:'At the gate'}</span></div>)}</div>{children}</div>

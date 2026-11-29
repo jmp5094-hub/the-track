@@ -1,0 +1,30 @@
+/* Seasonal decoration is scoped to the selected private race. */
+.race-theme-badge{display:inline-flex;align-items:center;gap:5px;color:#e5c891;font:600 11px/1.2 var(--track-ui,sans-serif);letter-spacing:.04em;white-space:nowrap;vertical-align:middle}
+.race-theme-badge svg{width:12px;height:15px;color:#a3bd8c;flex:none}
+.christmas-trim{position:absolute;inset:0 0 auto;height:17px;z-index:6;pointer-events:none;overflow:hidden;border-top:2px solid #294c35}
+.christmas-trim svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 3px #f2c36c66)}
+[data-race-theme="christmas"]{--track-gold:#e8c787;--holiday-red:#853a3b;--holiday-green:#224f3b;--holiday-cream:#f5ead3}
+.race-night[data-race-theme="christmas"],.track-invite-app[data-race-theme="christmas"]{position:relative;background:radial-gradient(ellipse at 5% 5%,#3e302f80,transparent 40%),radial-gradient(ellipse at 95% 45%,#30533d55,transparent 50%),#11251e}
+.private-stage[data-race-theme="christmas"]{background:radial-gradient(ellipse at 0% 0%,#43312f80,transparent 48%),radial-gradient(ellipse at 100% 100%,#294c3966,transparent 48%),#12291f}
+[data-race-theme="christmas"] .night-header,[data-race-theme="christmas"] .cast-host-bar{border-color:#ba935952}
+[data-race-theme="christmas"] .night-header{padding-top:22px}
+[data-race-theme="christmas"] :is(.cast-intro,.night-welcome,.private-ready-board li,.cast-field-card>div,.night-tv-field,.track-private-auction,.night-celebration){border-color:#b7976055;background-color:#1b3529}
+[data-race-theme="christmas"] :is(.cast-field-card>div,.night-celebration){background-image:radial-gradient(circle at 100% 0%,#ae484522,transparent 60%)}
+[data-race-theme="christmas"] :is(.track-primary,.cast-start){background:#e7c88f;color:#182a20;border-color:#f4dca9}
+[data-race-theme="christmas"] .cast-dialog{background:#183225;border-color:#bb975d}
+[data-race-theme="christmas"] .cast-dialog>header{background:#173024;border-color:#bb975d66}
+[data-race-theme="christmas"] .tv-dice-tray{border-color:#a97c4e!important;background-color:#284b36}
+[data-race-theme="christmas"] :is(.cast-roll,.cast-race-footer,.tv-compact-status){background-color:#1b3129ed;border-color:#ad8a53aa}
+[data-race-theme="christmas"] .cast-board{background:linear-gradient(135deg,#234334,#182d24)}
+[data-race-theme="christmas"] .tv-runner>b{box-shadow:0 2px 0 #e5c88f66}
+[data-race-theme="christmas"] .night-winner-number{outline:3px solid #d7b576;outline-offset:5px;box-shadow:0 0 0 10px #314c36,0 0 0 12px #a35948}
+.night-celebration .race-theme-badge{margin-bottom:10px}
+.christmas-preview{grid-column:1/-1;position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;padding:20px 16px 12px;margin:5px 0 15px;border:1px solid #ae8d5a88;border-radius:10px;background:radial-gradient(ellipse at 0 0,#294c38,transparent 75%),#192e23;color:#f4e9d3}
+.christmas-preview-art{width:82px;height:70px;flex:none}.christmas-preview>div:last-child{min-width:0}.christmas-preview strong{display:block;font:500 22px/1.2 var(--track-display,Georgia);margin:5px 0}.christmas-preview p{font-size:12px;line-height:1.5;margin:0;color:#d0d5c2}
+.night-setup .race-theme-choice{min-width:0}.night-setup .race-theme-choice select{width:100%}
+[data-race-theme="christmas"] :is(.night-horse-card,.night-ticket-summary){border-color:#ad8c5c66;background:linear-gradient(135deg,#244334,#1c3128)}
+[data-race-theme="christmas"] .night-horse-card.is-backed{border-color:#e1bc78;background:#354a30}
+.night-prize[data-race-theme="christmas"]{position:relative;border-color:#b7976055;border-top:3px solid #af5452;background:radial-gradient(circle at 100% 0%,#ae484522,transparent 60%),#1b3529}
+.night-prize[data-race-theme="christmas"]:after{content:'✦';position:absolute;top:10px;right:14px;font-size:23px;color:#d4af65;pointer-events:none}
+@media(orientation:landscape) and (max-height:600px){.christmas-trim{height:9px}.christmas-preview{padding:14px 12px 10px;gap:10px}.christmas-preview-art{width:60px;height:50px}.christmas-preview strong{font-size:18px}.christmas-preview p{font-size:11px}.race-theme-badge{font-size:9px}.race-theme-badge svg{width:10px;height:12px}}
+@media(max-width:380px){.christmas-preview{gap:10px;padding-inline:10px}.christmas-preview-art{width:55px}.christmas-preview strong{font-size:19px}}
