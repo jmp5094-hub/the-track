@@ -2,6 +2,7 @@ import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
 import {RunnerSilk} from './site/RunnerSilk';
 import {createRaceStore} from './data/race-store.mjs';
 import {createPrivateRoomCache} from './data/private-room-cache.mjs';
+import {privateRaceClock,privateRaceNow,privateCountdownRemaining} from './data/private-clock.mjs';
 import {simulateRaceWithHistory} from '../functions/race-engine.mjs';
 import {privateSeed,ENGINE_VERSION} from '../functions/race-rules.mjs';
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -1713,16 +1714,20 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   const [roomsLoaded,setRoomsLoaded]=useState(false);
   const [allRaces,setAllRaces]=useState({});
   useEffect(()=>{
-    let cancelled=false,timer;
+    let cancelled=false,timer,loading=false;
     const load=async()=>{
+      if(loading||cancelled)return;
+      clearTimeout(timer);loading=true;
       try{
         const {races}=await raceStore.readPrivateRooms();
         if(cancelled||auth.currentUser?.uid!==user.uid)return;
         savePrivateRaces(races,user.uid);setAllRaces(races);setRoomsLoaded(true);
       }catch(e){if(!cancelled){setFlash({msg:'Private races could not be loaded. Retrying…',ok:false});}}
-      finally{if(!cancelled)timer=setTimeout(load,2000);}
+      finally{loading=false;if(!cancelled)timer=setTimeout(load,2000);}
     };
-    load();return()=>{cancelled=true;clearTimeout(timer);};
+    const resume=()=>{if(document.visibilityState==='visible')load();};
+    document.addEventListener('visibilitychange',resume);window.addEventListener('pageshow',resume);
+    load();return()=>{cancelled=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('pageshow',resume);};
   },[user.uid,refresh]);
   const myRaces=roomsLoaded?Object.values(allRaces):[];
   const tick = ()=>setRefresh(r=>r+1);
@@ -1859,9 +1864,9 @@ function PrivateRacesPanel({ user, onClose, onLaunchPrivateRace }) {
   );
 }
 
-function CountdownIntro({race,startTime}) {
+function CountdownIntro({race,startTime,clock=gameNow}) {
   useEffect(()=>{stopBgMusic();},[]);
-  return <RaceIntro raceId={race.id||race.code} condition={race.condition} startTime={startTime} clock={gameNow}/>;
+  return <RaceIntro raceId={race.id||race.code} condition={race.condition} startTime={startTime} clock={clock}/>;
 }
 
 // ─── PRIVATE RACE CARD ────────────────────────────────────────────────────────
@@ -1877,6 +1882,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
   const [localBets, setLocalBets] = useState({...myBets});
   const [flash,     setFlash]     = useState(null);
   const [countdown, setCountdown] = useState(null); // null = not started, number = ticking
+  const latestRace=useRef(race);latestRace.current=race;
 
   const rt = RACE_TYPES[race.raceType]||RACE_TYPES.standard;
   const showFlash=(msg,ok=true)=>{setFlash({msg,ok});setTimeout(()=>setFlash(null),2500);};
@@ -1890,17 +1896,16 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
   // Countdown ticker — starts when race.started becomes true
   useEffect(()=>{
     if(!race.started || race.finished) return;
-    const elapsed = Math.floor((Date.now() - race.startedAt)/1000);
-    const remaining = Math.max(0, countdownSeconds - elapsed);
-    setCountdown(remaining);
-    if(remaining<=0){ onLaunch(race); onClose(); return; }
-    const t = setInterval(()=>{
-      const el2 = Math.floor((Date.now() - race.startedAt)/1000);
-      const rem2 = Math.max(0, countdownSeconds - el2);
-      setCountdown(rem2);
-      if(rem2<=3 && rem2>0) sfx.countdownBeep(rem2<=3);
-      if(rem2<=0){ clearInterval(t); onLaunch(race); onClose(); }
-    },1000);
+    let previous=null,launched=false;
+    const update=()=>{
+      if(launched||!privateRaceClock.ready())return;
+      const remaining=privateCountdownRemaining(latestRace.current,privateRaceNow());
+      setCountdown(remaining);
+      if(remaining!==previous&&remaining>0&&remaining<=3)sfx.countdownBeep(true);
+      previous=remaining;
+      if(remaining<=0){launched=true;onLaunch(latestRace.current);onClose();}
+    };
+    update();const t=setInterval(update,100);
     return ()=>clearInterval(t);
   },[race.started, race.startedAt, race.finished, countdownSeconds]);
 
@@ -1927,8 +1932,8 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose }) {
     const ringPct = (countdown / countdownSeconds) * 100;
     const totalPool = race.oddsView?.totalPool;
     return (
-      <div style={{padding:"20px",background:"rgba(173,187,162,0.08)",border:"2px solid #adbba244",borderRadius:16,animation:"slideIn 0.2s ease-out"}}>
-        <CountdownIntro race={race} startTime={privateStartAt(race)}/>
+      <div data-private-countdown={countdown} style={{padding:"20px",background:"rgba(173,187,162,0.08)",border:"2px solid #adbba244",borderRadius:16,animation:"slideIn 0.2s ease-out"}}>
+        <CountdownIntro race={race} startTime={privateStartAt(race)} clock={privateRaceNow}/>
         {/* Header */}
         <div style={{textAlign:"center",marginBottom:16}}>
           <div style={{fontSize:24,marginBottom:4}}>{rt.icon}</div>
@@ -4239,6 +4244,20 @@ function UnifiedRaceScreen({ race, user, bets, auctionOwners, onRaceEnd, isRepla
   const startTime = isReplay ? 0 : raceStartAt(race);
   const history = useMemo(() => isReplay ? {rolls:replayRolls,winner:replayWinner,engineVersion:race.engineVersion||1} : saved,[isReplay,replayRolls,replayWinner,race.engineVersion,saved]);
 
+  useEffect(()=>{
+    if(isReplay||!race._privateCode)return;
+    let active=true,pending=false;
+    const sync=async()=>{
+      if(!active||pending||document.visibilityState!=='visible')return;
+      pending=true;
+      try{await raceStore.readPrivateRooms();}catch{ /* Keep the last synchronized clock; retry on the next tick. */ }
+      finally{pending=false;}
+    };
+    sync();const timer=setInterval(sync,15000);
+    document.addEventListener('visibilitychange',sync);window.addEventListener('pageshow',sync);
+    return()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',sync);window.removeEventListener('pageshow',sync);};
+  },[race._privateCode,isReplay]);
+
   useEffect(() => {
     if (isReplay) return;
     let active = true;
@@ -4258,7 +4277,7 @@ function UnifiedRaceScreen({ race, user, bets, auctionOwners, onRaceEnd, isRepla
   if (invalid || (isReplay && history && !buildPlayback(history,ROLL_INTERVAL,TRACK_SPACES,TIEBREAK_SPACES,broadcastVoice,race.type,race.condition))) return <section className="track-race-unavailable"><h1>{race.name}</h1><p>This race history is unavailable. Its recorded result is preserved.</p><button className="track-primary" onClick={()=>window.location.reload()}>Retry loading</button></section>;
   return <>
     <Broadcast {...{race,history,names,startTime}} interval={ROLL_INTERVAL} spaces={TRACK_SPACES}
-      tieSpaces={TIEBREAK_SPACES} clock={gameNow} replay={isReplay} speedRef={replaySpeedRef}
+      tieSpaces={TIEBREAK_SPACES} clock={race._privateCode?privateRaceNow:gameNow} replay={isReplay} speedRef={replaySpeedRef}
       onFinish={onRaceEnd} controlRef={replayControlRef} onReplayWinningRoll={onReplayWinningRoll}
       effects={{gate:sfx.gunshot,land:sfx.diceSettle,wire:sfx.finishLine}} owners={auctionOwners} bets={bets}/>
     {user && !isReplay && <RaceChat {...chatProps}/>}
@@ -5072,7 +5091,7 @@ function App() {
       id:        `private_${privateRace.code}`,
       name:      privateRace.name,
       type:      privateRace.raceType || "standard",
-      startTime: privateStartAt({...privateRace,startedAt:privateRace.startedAt||Date.now()}),
+      startTime: privateStartAt(privateRace),
       condition: privateRace.condition || 'sunny', seed:privateRace.seed??privateSeed(privateRace.code), engineVersion:privateRace.engineVersion||1,
       status:    "racing",
       horses:    privateRace.horses,

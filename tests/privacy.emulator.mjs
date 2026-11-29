@@ -37,7 +37,9 @@ test('authenticated privacy boundary against deployed emulator handlers and prod
       }
     });
     await t.test('creator sees all; guests see only their own; outsider and anonymous get none',async()=>{
-      const h=(await host.call('readPrivateRooms')).races.SECURE;
+      const hostResponse=await host.call('readPrivateRooms',{serverNow:1});
+      assert.ok(Math.abs(hostResponse.serverNow-Date.now())<2000);
+      const h=hostResponse.races.SECURE;
       assert.equal(h.isHost,true);assert.deepEqual(h.members.other.bets,{2:41});
       for(const client of [guest,other]){
         const data=(await client.call('readPrivateRooms',{uid:host.uid,username:'host',isHost:true})).races;

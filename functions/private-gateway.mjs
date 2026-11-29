@@ -10,7 +10,8 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
   return {
     async read(request) {
       const uid=requireUid(request),snapshot=await db.doc('global/privateRaces').get();
-      return {races:privateRoomsView(snapshot.data()?.races,uid,clock())};
+      const serverNow=clock();
+      return {serverNow,races:privateRoomsView(snapshot.data()?.races,uid,serverNow)};
     },
     async act(request) {
       const uid=requireUid(request),{code,action}=request.data||{};
@@ -26,7 +27,8 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
       }
       try {
         const result=await store.privateRace({uid,username},code,action,payload);
-        return {balance:result.balance,race:privateRoomView(result.race,uid,clock())};
+        const serverNow=clock();
+        return {serverNow,balance:result.balance,race:privateRoomView(result.race,uid,serverNow)};
       } catch(error) {
         fail(error.code||'failed-precondition',error.message||'Private race request failed');
       }
