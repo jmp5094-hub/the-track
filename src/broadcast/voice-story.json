@@ -1,0 +1,242 @@
+{
+  "storyComeback1": {
+    "file": "race-story",
+    "text": "Number 1 storms back!",
+    "offset": 0,
+    "duration": 1.916031746031746
+  },
+  "storyComeback2": {
+    "file": "race-story",
+    "text": "Number 2 storms back!",
+    "offset": 2.096031746031746,
+    "duration": 1.6440136054421768
+  },
+  "storyComeback3": {
+    "file": "race-story",
+    "text": "Number 3 storms back!",
+    "offset": 3.920045351473923,
+    "duration": 1.6740136054421768
+  },
+  "storyComeback4": {
+    "file": "race-story",
+    "text": "Number 4 storms back!",
+    "offset": 5.774058956916099,
+    "duration": 1.676031746031746
+  },
+  "storyComeback5": {
+    "file": "race-story",
+    "text": "Number 5 storms back!",
+    "offset": 7.630090702947846,
+    "duration": 1.736031746031746
+  },
+  "storyComeback6": {
+    "file": "race-story",
+    "text": "Number 6 storms back!",
+    "offset": 9.546122448979592,
+    "duration": 1.676031746031746
+  },
+  "storyRetake1": {
+    "file": "race-story",
+    "text": "1 retakes it!",
+    "offset": 11.402154195011338,
+    "duration": 1.264013605442177
+  },
+  "storyRetake2": {
+    "file": "race-story",
+    "text": "2 retakes it!",
+    "offset": 12.846167800453514,
+    "duration": 1.2160090702947846
+  },
+  "storyRetake3": {
+    "file": "race-story",
+    "text": "3 retakes it!",
+    "offset": 14.242176870748299,
+    "duration": 1.334013605442177
+  },
+  "storyRetake4": {
+    "file": "race-story",
+    "text": "4 retakes it!",
+    "offset": 15.756190476190476,
+    "duration": 1.2340136054421769
+  },
+  "storyRetake5": {
+    "file": "race-story",
+    "text": "5 retakes it!",
+    "offset": 17.170204081632654,
+    "duration": 1.2460090702947846
+  },
+  "storyRetake6": {
+    "file": "race-story",
+    "text": "6 retakes it!",
+    "offset": 18.596213151927437,
+    "duration": 1.3040362811791384
+  },
+  "storyHold1": {
+    "file": "race-story",
+    "text": "Number 1 holds firm.",
+    "offset": 20.080249433106577,
+    "duration": 1.7720181405895692
+  },
+  "storyHold2": {
+    "file": "race-story",
+    "text": "Number 2 holds firm.",
+    "offset": 22.032267573696146,
+    "duration": 1.4940136054421769
+  },
+  "storyHold3": {
+    "file": "race-story",
+    "text": "Number 3 holds firm.",
+    "offset": 23.706281179138323,
+    "duration": 1.593015873015873
+  },
+  "storyHold4": {
+    "file": "race-story",
+    "text": "Number 4 holds firm.",
+    "offset": 25.479297052154195,
+    "duration": 1.5960317460317461
+  },
+  "storyHold5": {
+    "file": "race-story",
+    "text": "Number 5 holds firm.",
+    "offset": 27.255328798185943,
+    "duration": 1.5760317460317461
+  },
+  "storyHold6": {
+    "file": "race-story",
+    "text": "Number 6 holds firm.",
+    "offset": 29.011360544217688,
+    "duration": 1.5760317460317461
+  },
+  "storypressure1": {
+    "file": "race-story",
+    "text": "They're reeling the leader in!",
+    "offset": 30.767392290249433,
+    "duration": 1.5760317460317461
+  },
+  "storypressure2": {
+    "file": "race-story",
+    "text": "The gap is closing!",
+    "offset": 32.52342403628118,
+    "duration": 1.456031746031746
+  },
+  "storypressure3": {
+    "file": "race-story",
+    "text": "Here comes the pressure!",
+    "offset": 34.159455782312925,
+    "duration": 1.2440362811791383
+  },
+  "storyclear1": {
+    "file": "race-story",
+    "text": "The leader kicks clear!",
+    "offset": 35.583492063492066,
+    "duration": 1.476031746031746
+  },
+  "storyclear2": {
+    "file": "race-story",
+    "text": "Opening up daylight!",
+    "offset": 37.23952380952381,
+    "duration": 1.146031746031746
+  },
+  "storyclear3": {
+    "file": "race-story",
+    "text": "Pulling further away!",
+    "offset": 38.565555555555555,
+    "duration": 1.476031746031746
+  },
+  "storymiss1": {
+    "file": "race-story",
+    "text": "Still can't put it away!",
+    "offset": 40.2215873015873,
+    "duration": 1.406031746031746
+  },
+  "storymiss2": {
+    "file": "race-story",
+    "text": "Another chance goes begging!",
+    "offset": 41.80761904761905,
+    "duration": 1.776031746031746
+  },
+  "storymiss3": {
+    "file": "race-story",
+    "text": "The door stays open!",
+    "offset": 43.7636507936508,
+    "duration": 1.396031746031746
+  },
+  "storymiss4": {
+    "file": "race-story",
+    "text": "Who can finish this?",
+    "offset": 45.33968253968254,
+    "duration": 1.236031746031746
+  },
+  "storylevel1": {
+    "file": "race-story",
+    "text": "Nothing between them!",
+    "offset": 46.755714285714284,
+    "duration": 1.3480272108843538
+  },
+  "storylevel2": {
+    "file": "race-story",
+    "text": "Locked together up front!",
+    "offset": 48.28374149659864,
+    "duration": 1.486031746031746
+  },
+  "storystretch1": {
+    "file": "race-story",
+    "text": "Now the race is ON!",
+    "offset": 49.949773242630386,
+    "duration": 1.6220408163265305
+  },
+  "storystretch2": {
+    "file": "race-story",
+    "text": "Here comes the home stretch!",
+    "offset": 51.75181405895692,
+    "duration": 1.416031746031746
+  },
+  "storystretch3": {
+    "file": "race-story",
+    "text": "They're charging for the wire!",
+    "offset": 53.347845804988665,
+    "duration": 1.6160090702947847
+  },
+  "storychance1": {
+    "file": "race-story",
+    "text": "One space. Who wants it?",
+    "offset": 55.143854875283445,
+    "duration": 1.7400226757369615
+  },
+  "storychance2": {
+    "file": "race-story",
+    "text": "The wire is RIGHT THERE!",
+    "offset": 57.06387755102041,
+    "duration": 1.574013605442177
+  },
+  "storychance3": {
+    "file": "race-story",
+    "text": "One more step will do!",
+    "offset": 58.817891156462586,
+    "duration": 1.386031746031746
+  },
+  "storyjump1": {
+    "file": "race-story",
+    "text": "Up and OVER!",
+    "offset": 60.383922902494334,
+    "duration": 1.2720181405895692
+  },
+  "storyjump2": {
+    "file": "race-story",
+    "text": "That's a clean jump!",
+    "offset": 61.8359410430839,
+    "duration": 1.334013605442177
+  },
+  "storyblocked1": {
+    "file": "race-story",
+    "text": "Needs doubles to jump.",
+    "offset": 63.34995464852608,
+    "duration": 1.3940136054421768
+  },
+  "storyblocked2": {
+    "file": "race-story",
+    "text": "Still waiting for doubles.",
+    "offset": 64.92396825396825,
+    "duration": 1.2040136054421768
+  }
+}

@@ -1,638 +1,638 @@
 {
   "alt11": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "A pair of ones.",
-    "offset": 0.059,
-    "duration": 1.196
+    "offset": 0,
+    "duration": 1.2560090702947846
   },
   "alt12": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "One and two on the dice.",
-    "offset": 1.745,
-    "duration": 1.59
+    "offset": 1.4360090702947845,
+    "duration": 1.5580045351473923
   },
   "alt13": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's one and three.",
-    "offset": 3.865,
-    "duration": 1.15
+    "offset": 3.174013605442177,
+    "duration": 1.1750113378684808
   },
   "alt14": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "One with a four.",
-    "offset": 5.751,
-    "duration": 1.024
+    "offset": 4.529024943310658,
+    "duration": 1.142018140589569
   },
   "alt15": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "One and five on the dice.",
-    "offset": 7.522,
-    "duration": 1.413
+    "offset": 5.851043083900227,
+    "duration": 1.4320408163265306
   },
   "alt16": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's one and six.",
-    "offset": 9.385,
-    "duration": 1.31
+    "offset": 7.463083900226757,
+    "duration": 1.256031746031746
   },
   "alt22": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "A pair of twos.",
-    "offset": 11.137,
-    "duration": 1.158
+    "offset": 8.899115646258503,
+    "duration": 1.176031746031746
   },
   "alt23": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Two with a three.",
-    "offset": 12.817,
-    "duration": 1.718
+    "offset": 10.25514739229025,
+    "duration": 1.156031746031746
   },
   "alt24": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Two and four on the dice.",
-    "offset": 14.505,
-    "duration": 1.95
+    "offset": 11.591179138321996,
+    "duration": 1.476031746031746
   },
   "alt25": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's two and five.",
-    "offset": 16.425,
-    "duration": 1.79
+    "offset": 13.247210884353741,
+    "duration": 1.314013605442177
   },
   "alt26": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Two with a six.",
-    "offset": 18.185,
-    "duration": 1.63
+    "offset": 14.741224489795918,
+    "duration": 1.1940136054421768
   },
   "alt33": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "A pair of threes.",
-    "offset": 19.785,
-    "duration": 1.717
+    "offset": 16.115238095238094,
+    "duration": 1.294013605442177
   },
   "alt34": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's three and four.",
-    "offset": 21.465,
-    "duration": 1.725
+    "offset": 17.589251700680272,
+    "duration": 1.2340136054421769
   },
   "alt35": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Three with a five.",
-    "offset": 23.225,
-    "duration": 1.71
+    "offset": 19.003265306122447,
+    "duration": 1.2980045351473923
   },
   "alt36": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Three and six on the dice.",
-    "offset": 24.905,
-    "duration": 2.03
+    "offset": 20.481269841269842,
+    "duration": 1.574013605442177
   },
   "alt44": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "A pair of fours.",
-    "offset": 26.905,
-    "duration": 1.645
+    "offset": 22.235283446712018,
+    "duration": 1.274013605442177
   },
   "alt45": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Four and five on the dice.",
-    "offset": 28.585,
-    "duration": 1.95
+    "offset": 23.689297052154195,
+    "duration": 1.5480045351473923
   },
   "alt46": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's four and six.",
-    "offset": 30.505,
-    "duration": 1.71
+    "offset": 25.417301587301587,
+    "duration": 1.314013605442177
   },
   "alt55": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "A pair of fives.",
-    "offset": 32.185,
-    "duration": 1.639
+    "offset": 26.911315192743764,
+    "duration": 1.2770294784580498
   },
   "alt56": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Five with a six.",
-    "offset": 33.865,
-    "duration": 1.55
+    "offset": 28.368344671201815,
+    "duration": 1.2380272108843537
   },
   "alt66": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "A pair of sixes.",
-    "offset": 35.385,
-    "duration": 1.71
+    "offset": 29.78637188208617,
+    "duration": 1.356031746031746
   },
   "urgent11": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Double ones!",
-    "offset": 37.145,
-    "duration": 1.39
+    "offset": 31.322403628117915,
+    "duration": 1.1920408163265306
   },
   "urgent12": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and two!",
-    "offset": 38.505,
-    "duration": 1.15
+    "offset": 32.69444444444444,
+    "duration": 0.9480272108843537
   },
   "urgent13": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and three!",
-    "offset": 39.705,
-    "duration": 1.23
+    "offset": 33.8224716553288,
+    "duration": 1.046031746031746
   },
   "urgent14": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and four!",
-    "offset": 40.905,
-    "duration": 1.31
+    "offset": 35.04850340136054,
+    "duration": 1.116031746031746
   },
   "urgent15": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and five!",
-    "offset": 42.265,
-    "duration": 1.31
+    "offset": 36.34453514739229,
+    "duration": 1.2040362811791383
   },
   "urgent16": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and six!",
-    "offset": 43.625,
-    "duration": 1.31
+    "offset": 37.72857142857143,
+    "duration": 1.1080272108843536
   },
   "urgent22": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Double twos!",
-    "offset": 45.116,
-    "duration": 1.019
+    "offset": 39.01659863945578,
+    "duration": 1.1640362811791383
   },
   "urgent23": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and three!",
-    "offset": 46.105,
-    "duration": 1.23
+    "offset": 40.36063492063492,
+    "duration": 0.976031746031746
   },
   "urgent24": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and four!",
-    "offset": 47.305,
-    "duration": 1.23
+    "offset": 41.516666666666666,
+    "duration": 1.0700226757369615
   },
   "urgent25": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and five!",
-    "offset": 48.57,
-    "duration": 1.245
+    "offset": 42.76668934240363,
+    "duration": 1.1640362811791383
   },
   "urgent26": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and six!",
-    "offset": 49.785,
-    "duration": 1.31
+    "offset": 44.110725623582766,
+    "duration": 1.0760317460317461
   },
   "urgent33": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Double threes!",
-    "offset": 51.065,
-    "duration": 1.31
+    "offset": 45.36675736961451,
+    "duration": 1.216031746031746
   },
   "urgent34": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "three and four!",
-    "offset": 52.345,
-    "duration": 1.23
+    "offset": 46.76278911564626,
+    "duration": 1.016031746031746
   },
   "urgent35": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "three and five!",
-    "offset": 53.545,
-    "duration": 1.23
+    "offset": 47.95882086167801,
+    "duration": 1.136031746031746
   },
   "urgent36": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "three and six!",
-    "offset": 54.745,
-    "duration": 1.39
+    "offset": 49.274852607709754,
+    "duration": 1.136031746031746
   },
   "urgent44": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Double fours!",
-    "offset": 56.105,
-    "duration": 1.31
+    "offset": 50.590884353741494,
+    "duration": 1.1820408163265306
   },
   "urgent45": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "four and five!",
-    "offset": 57.385,
-    "duration": 1.23
+    "offset": 51.95292517006803,
+    "duration": 1.0620408163265307
   },
   "urgent46": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "four and six!",
-    "offset": 58.585,
-    "duration": 1.31
+    "offset": 53.19496598639456,
+    "duration": 1.0580272108843538
   },
   "urgent55": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Double fives!",
-    "offset": 59.865,
-    "duration": 1.31
+    "offset": 54.43299319727891,
+    "duration": 1.0440362811791384
   },
   "urgent56": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "five and six!",
-    "offset": 61.145,
-    "duration": 1.23
+    "offset": 55.65702947845805,
+    "duration": 1.0140362811791384
   },
   "urgent66": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Double sixes!",
-    "offset": 62.345,
-    "duration": 1.47
+    "offset": 56.85106575963719,
+    "duration": 1.216031746031746
   },
   "leadAlt1": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Number one hits the front!",
-    "offset": 63.923,
-    "duration": 1.652
+    "offset": 58.24709750566893,
+    "duration": 1.6150113378684807
   },
   "leadAlt2": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Number two hits the front!",
-    "offset": 65.545,
-    "duration": 1.71
+    "offset": 60.04210884353741,
+    "duration": 1.5020181405895692
   },
   "leadAlt3": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Number three hits the front!",
-    "offset": 67.225,
-    "duration": 1.87
+    "offset": 61.72412698412698,
+    "duration": 1.6240136054421768
   },
   "leadAlt4": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Number four hits the front!",
-    "offset": 69.203,
-    "duration": 1.652
+    "offset": 63.52814058956916,
+    "duration": 1.6200226757369613
   },
   "leadAlt5": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Number five hits the front!",
-    "offset": 70.963,
-    "duration": 1.652
+    "offset": 65.32816326530612,
+    "duration": 1.614013605442177
   },
   "leadAlt6": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Number six hits the front!",
-    "offset": 72.796,
-    "duration": 1.499
+    "offset": 67.1221768707483,
+    "duration": 1.594013605442177
   },
   "winAlt1": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's number one at the wire!",
-    "offset": 74.33,
-    "duration": 1.805
+    "offset": 68.89619047619047,
+    "duration": 1.6900226757369614
   },
   "winAlt2": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's number two at the wire!",
-    "offset": 76.105,
-    "duration": 1.79
+    "offset": 70.76621315192743,
+    "duration": 1.6340136054421768
   },
   "winAlt3": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's number three at the wire!",
-    "offset": 77.865,
-    "duration": 1.87
+    "offset": 72.58022675736962,
+    "duration": 1.6940136054421768
   },
   "winAlt4": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's number four at the wire!",
-    "offset": 79.705,
-    "duration": 1.87
+    "offset": 74.45424036281179,
+    "duration": 1.6940136054421768
   },
   "winAlt5": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's number five at the wire!",
-    "offset": 81.545,
-    "duration": 1.95
+    "offset": 76.32825396825397,
+    "duration": 1.774013605442177
   },
   "winAlt6": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's number six at the wire!",
-    "offset": 83.53,
-    "duration": 1.805
+    "offset": 78.28226757369615,
+    "duration": 1.6740136054421768
   },
   "stretchAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Now the finish is in sight!",
-    "offset": 85.307,
-    "duration": 1.892
+    "offset": 80.13628117913832,
+    "duration": 1.7080045351473923
   },
   "stretchClose": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Here comes the pressure!",
-    "offset": 87.285,
-    "duration": 1.18
+    "offset": 82.02428571428571,
+    "duration": 1.1400226757369614
   },
   "chanceAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "This next roll could settle it!",
-    "offset": 88.427,
-    "duration": 1.892
+    "offset": 83.34430839002268,
+    "duration": 1.6940136054421768
   },
   "chanceClose": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "So close to the wire now!",
-    "offset": 90.427,
-    "duration": 1.797
+    "offset": 85.21832199546485,
+    "duration": 1.7700226757369615
   },
   "miss": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Not this time!",
-    "offset": 92.187,
-    "duration": 1.158
+    "offset": 87.16834467120181,
+    "duration": 1.0020181405895692
   },
   "missAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "They'll have to wait!",
-    "offset": 93.307,
-    "duration": 1.31
+    "offset": 88.35036281179138,
+    "duration": 1.114013605442177
   },
   "jump": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Up and over, beautifully!",
-    "offset": 94.725,
-    "duration": 1.839
+    "offset": 89.64437641723356,
+    "duration": 1.7480045351473923
   },
   "jumpAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Clears it cleanly!",
-    "offset": 96.72,
-    "duration": 1.201
+    "offset": 91.57238095238095,
+    "duration": 1.274013605442177
   },
   "blocked": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Still waiting on that pair.",
-    "offset": 98.027,
-    "duration": 1.798
+    "offset": 93.02639455782312,
+    "duration": 1.4420181405895691
   },
   "blockedAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Held at the hurdle.",
-    "offset": 99.787,
-    "duration": 1.23
+    "offset": 94.6484126984127,
+    "duration": 1.084013605442177
   },
   "turn": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Around the turn, heading home!",
-    "offset": 101.067,
-    "duration": 1.91
+    "offset": 95.91242630385487,
+    "duration": 1.9080045351473922
   },
   "turnAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Back towards home now!",
-    "offset": 103.387,
-    "duration": 1.19
+    "offset": 98.00043083900226,
+    "duration": 1.2180272108843537
   },
   "rain": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "The mud takes one away.",
-    "offset": 104.987,
-    "duration": 1.59
+    "offset": 99.39845804988663,
+    "duration": 1.594013605442177
   },
   "rainAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "One die lost to the rain.",
-    "offset": 107.067,
-    "duration": 1.83
+    "offset": 101.17247165532879,
+    "duration": 1.8360090702947847
   },
   "fog": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "A step back in the fog.",
-    "offset": 109.307,
-    "duration": 1.51
+    "offset": 103.18848072562358,
+    "duration": 1.534013605442177
   },
   "fogAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "The fog sends one backwards.",
-    "offset": 111.147,
-    "duration": 2.117
+    "offset": 104.90249433106575,
+    "duration": 1.774013605442177
   },
   "level": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "They're level at the front!",
-    "offset": 113.227,
-    "duration": 1.47
+    "offset": 106.85650793650794,
+    "duration": 1.334013605442177
   },
   "levelAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Nothing between the leaders!",
-    "offset": 114.987,
-    "duration": 1.55
+    "offset": 108.37052154195011,
+    "duration": 1.5060090702947846
   },
   "opensGap": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "The leader opens up daylight!",
-    "offset": 116.667,
-    "duration": 1.79
+    "offset": 110.0565306122449,
+    "duration": 1.6740136054421768
   },
   "closesGap": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "The chasing pack is closing!",
-    "offset": 118.588,
-    "duration": 2.123
+    "offset": 111.91054421768708,
+    "duration": 1.774013605442177
   },
   "openAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "The gates open, and we're racing!",
-    "offset": 120.735,
-    "duration": 2.123
+    "offset": 113.86455782312925,
+    "duration": 2.1340136054421768
   },
   "tiebreakAlt": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Together at the wire! A tiebreak!",
-    "offset": 122.988,
-    "duration": 2.51
+    "offset": 116.17857142857143,
+    "duration": 2.314013605442177
   },
   "alt21": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "One and two on the dice.",
-    "offset": 1.745,
-    "duration": 1.59
+    "offset": 1.4360090702947845,
+    "duration": 1.5580045351473923
   },
   "alt31": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's one and three.",
-    "offset": 3.865,
-    "duration": 1.15
+    "offset": 3.174013605442177,
+    "duration": 1.1750113378684808
   },
   "alt41": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "One with a four.",
-    "offset": 5.751,
-    "duration": 1.024
+    "offset": 4.529024943310658,
+    "duration": 1.142018140589569
   },
   "alt51": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "One and five on the dice.",
-    "offset": 7.522,
-    "duration": 1.413
+    "offset": 5.851043083900227,
+    "duration": 1.4320408163265306
   },
   "alt61": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's one and six.",
-    "offset": 9.385,
-    "duration": 1.31
+    "offset": 7.463083900226757,
+    "duration": 1.256031746031746
   },
   "alt32": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Two with a three.",
-    "offset": 12.817,
-    "duration": 1.718
+    "offset": 10.25514739229025,
+    "duration": 1.156031746031746
   },
   "alt42": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Two and four on the dice.",
-    "offset": 14.505,
-    "duration": 1.95
+    "offset": 11.591179138321996,
+    "duration": 1.476031746031746
   },
   "alt52": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's two and five.",
-    "offset": 16.425,
-    "duration": 1.79
+    "offset": 13.247210884353741,
+    "duration": 1.314013605442177
   },
   "alt62": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Two with a six.",
-    "offset": 18.185,
-    "duration": 1.63
+    "offset": 14.741224489795918,
+    "duration": 1.1940136054421768
   },
   "alt43": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's three and four.",
-    "offset": 21.465,
-    "duration": 1.725
+    "offset": 17.589251700680272,
+    "duration": 1.2340136054421769
   },
   "alt53": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Three with a five.",
-    "offset": 23.225,
-    "duration": 1.71
+    "offset": 19.003265306122447,
+    "duration": 1.2980045351473923
   },
   "alt63": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Three and six on the dice.",
-    "offset": 24.905,
-    "duration": 2.03
+    "offset": 20.481269841269842,
+    "duration": 1.574013605442177
   },
   "alt54": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Four and five on the dice.",
-    "offset": 28.585,
-    "duration": 1.95
+    "offset": 23.689297052154195,
+    "duration": 1.5480045351473923
   },
   "alt64": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "It's four and six.",
-    "offset": 30.505,
-    "duration": 1.71
+    "offset": 25.417301587301587,
+    "duration": 1.314013605442177
   },
   "alt65": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "Five with a six.",
-    "offset": 33.865,
-    "duration": 1.55
+    "offset": 28.368344671201815,
+    "duration": 1.2380272108843537
   },
   "urgent21": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and two!",
-    "offset": 38.505,
-    "duration": 1.15
+    "offset": 32.69444444444444,
+    "duration": 0.9480272108843537
   },
   "urgent31": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and three!",
-    "offset": 39.705,
-    "duration": 1.23
+    "offset": 33.8224716553288,
+    "duration": 1.046031746031746
   },
   "urgent41": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and four!",
-    "offset": 40.905,
-    "duration": 1.31
+    "offset": 35.04850340136054,
+    "duration": 1.116031746031746
   },
   "urgent51": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and five!",
-    "offset": 42.265,
-    "duration": 1.31
+    "offset": 36.34453514739229,
+    "duration": 1.2040362811791383
   },
   "urgent61": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "one and six!",
-    "offset": 43.625,
-    "duration": 1.31
+    "offset": 37.72857142857143,
+    "duration": 1.1080272108843536
   },
   "urgent32": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and three!",
-    "offset": 46.105,
-    "duration": 1.23
+    "offset": 40.36063492063492,
+    "duration": 0.976031746031746
   },
   "urgent42": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and four!",
-    "offset": 47.305,
-    "duration": 1.23
+    "offset": 41.516666666666666,
+    "duration": 1.0700226757369615
   },
   "urgent52": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and five!",
-    "offset": 48.57,
-    "duration": 1.245
+    "offset": 42.76668934240363,
+    "duration": 1.1640362811791383
   },
   "urgent62": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "two and six!",
-    "offset": 49.785,
-    "duration": 1.31
+    "offset": 44.110725623582766,
+    "duration": 1.0760317460317461
   },
   "urgent43": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "three and four!",
-    "offset": 52.345,
-    "duration": 1.23
+    "offset": 46.76278911564626,
+    "duration": 1.016031746031746
   },
   "urgent53": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "three and five!",
-    "offset": 53.545,
-    "duration": 1.23
+    "offset": 47.95882086167801,
+    "duration": 1.136031746031746
   },
   "urgent63": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "three and six!",
-    "offset": 54.745,
-    "duration": 1.39
+    "offset": 49.274852607709754,
+    "duration": 1.136031746031746
   },
   "urgent54": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "four and five!",
-    "offset": 57.385,
-    "duration": 1.23
+    "offset": 51.95292517006803,
+    "duration": 1.0620408163265307
   },
   "urgent64": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "four and six!",
-    "offset": 58.585,
-    "duration": 1.31
+    "offset": 53.19496598639456,
+    "duration": 1.0580272108843538
   },
   "urgent65": {
-    "file": "race-calls",
+    "file": "race-calls-v2",
     "text": "five and six!",
-    "offset": 61.145,
-    "duration": 1.23
+    "offset": 55.65702947845805,
+    "duration": 1.0140362811791384
   }
 }

@@ -5,7 +5,7 @@ import {simulateV3,RACE_FORMATS,validConditions,raceDistance} from '../../functi
 import {buildPlayback,FIRST_ROLL,LAND,MOVE_END,VOICE} from './playback.mjs';
 import {rollStory} from './race-events.mjs';
 const read=file=>JSON.parse(readFileSync(new URL(file,import.meta.url),'utf8'));
-const voice={...read('./voice.json'),...read('./voice-variety.json')};
+const voice={...read('./voice.json'),...read('./voice-variety.json'),...read('./voice-story.json'),...read('./voice-format.json')};
 const all=[0,1,2,3,4,5];
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 
@@ -18,18 +18,18 @@ test('all formats retain their recorded result, timed calls never overlap, and e
     for(const cue of run.cues){
       assert.ok(cue.time>=end-1e-8,`${type}/${condition}/${seed}: overlap at ${cue.key}`);end=cue.time+cue.duration;kinds.add(cue.kind);
       assert.ok(cue.offset>=0&&cue.duration>0);
-      assert.ok(cue.offset+cue.duration<=(cue.file==='race-calls'?125.9:63.52));
+      assert.ok(cue.offset+cue.duration<=({'race-calls-v2':118.8,'race-story':66.4,'format-calls':173.9}[cue.file]??63.52));
       if(cue.kind==='dice')assert.ok(run.sample(cue.time+.001).revealed,'dice call before reveal');
       if(!['open','dice','winner'].includes(cue.kind))assert.ok(run.sample(cue.time+.001).settled,'race colour before the move finishes');
     }
-    const eligible=history.rolls.filter(r=>r.dice.length===2&&(type!=='magic_dice'||r.phase==='tiebreak')).length;
+    const eligible=history.rolls.length;
     assert.equal(run.cues.filter(c=>c.kind==='dice').length,eligible,`${type}/${condition}/${seed}: missing basic dice call`);
     assert.equal(run.sample(run.end+.01).winner,history.winner);
     assert.ok(run.cues.at(-1).time>=run.end);
     assert.ok(end<=run.end+run.endHold);
     assert.equal(run.winningRollAt,FIRST_ROLL+(history.rolls.length-1)*3.5);
   }
-  for(const kind of ['dice','lead','jump','blocked','turn','rain','fog','miss','level','opensGap','closesGap','stretch','chance','tiebreak','winner'])assert.ok(kinds.has(kind),`No usable ${kind} call`);
+  for(const kind of ['dice','lead','jump','blocked','turn','rain','fog','miss','level','opensGap','closesGap','stretch','chance','tiebreak','winner','comeback','retake','sustained','repeatedMiss'])assert.ok(kinds.has(kind),`No usable ${kind} call`);
 });
 
 test('repeated dice combinations alternate phrases; urgent delivery waits for current home-stretch positions',()=>{

@@ -63,6 +63,14 @@ test('real voice playback ducks all backgrounds and stopping it restores their l
   assert.ok(music.gain.value<=before[0]*.14);assert.ok(crowd.gain.value<before[1]/3);assert.ok(effects.gain.value<before[2]/2);
   line.stop();assert.deepEqual([music.gain.value,crowd.gain.value,effects.gain.value],before);
 });
+test('race calls wait for a whole sentence instead of cutting it off or building a stale queue',async()=>{
+  const {manager:m,contexts}=setup();m.setEnabled(true);await tick();
+  const line=m.playVoice({duration:4},{interrupt:false}),source=contexts[0].sources.at(-1),count=contexts[0].sources.length;
+  assert.ok(line);assert.equal(m.playVoice({duration:1},{interrupt:false}),null);
+  assert.equal(source.stopped,false);assert.equal(contexts[0].sources.length,count);
+  source.onended();assert.ok(m.playVoice({duration:1},{interrupt:false}));
+  m.setEnabled(false);assert.equal(contexts[0].sources.at(-1).stopped,true);
+});
 test('master mute stops caller, loops and registered effects immediately, including scheduled nodes',async()=>{
   const {manager:m,contexts}=setup();let stopped=0;m.registerStop(()=>stopped++);m.setEnabled(true);m.setLobby(true);await tick();
   const line=m.playVoice({duration:6}),ctx=contexts[0],voice=ctx.sources.at(-1),loop=ctx.sources.find(n=>n.loop);

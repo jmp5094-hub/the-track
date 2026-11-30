@@ -69,7 +69,7 @@ export function createAudioManager({storage,createContext,loadBuffer,visible=()=
     const owner=context();if(!owner)return Promise.resolve(false);
     if(!voicePromise){
       voiceStatus='loading';emit();
-      voicePromise=Promise.all([load('announcer'),load('gate-intro'),load('race-calls'),load('tie-rolloff')]).then(()=>{if(ctx!==owner)return false;voiceStatus='ready';mix();emit();syncLobby();return true;},()=>{if(ctx!==owner)return false;voicePromise=null;voiceStatus='error';mix();emit();return false;});
+      voicePromise=Promise.all(['announcer','gate-intro','race-calls-v2','race-story','format-calls','tie-rolloff'].map(load)).then(()=>{if(ctx!==owner)return false;voiceStatus='ready';mix();emit();syncLobby();return true;},()=>{if(ctx!==owner)return false;voicePromise=null;voiceStatus='error';mix();emit();return false;});
     }
     return voicePromise;
   }
@@ -90,8 +90,9 @@ export function createAudioManager({storage,createContext,loadBuffer,visible=()=
   function setEnabled(enabled){const wasEnabled=prefs.enabled;prefs={...prefs,enabled:Boolean(enabled)};persist();mix();emit();if(!enabled)silence();if(enabled){if(wasEnabled)resume();else restart();}}
   function setMix(value){if(!MIXES.includes(value))return;prefs={...prefs,mix:value};persist();mix();emit();syncLobby();}
   function setMusicLevel(value){prefs={...prefs,musicLevel:clamp(Number(value)||0,0,1)};persist();mix();emit();}
-  function playVoice(buffer,{offset=0,duration=buffer.duration-offset,speed=1,onEnded}={}){
+  function playVoice(buffer,{offset=0,duration=buffer.duration-offset,speed=1,onEnded,interrupt=true}={}){
     if(!prefs.enabled||hidden||ctx?.state!=='running'||duration<=0)return null;
+    if(!interrupt&&voices.size)return null;
     // One caller at a time across countdowns, race transitions and replays.
     stopVoices();const source=ctx.createBufferSource();source.buffer=buffer;source.playbackRate.value=speed;source.connect(graph.voice);
     let ended=false,cancelled=false;const finish=()=>{if(ended)return;ended=true;voices.delete(handle);source.disconnect();mix();if(!cancelled)onEnded?.();};

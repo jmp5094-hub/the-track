@@ -37,7 +37,7 @@ export function leadersOf(positions,active=SEATS){
 export function worldAt(position,goal=12){
   return TRACK_FINISH-goal*SPACE+position*SPACE+SPACE/2;
 }
-export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={},type='standard',condition='sunny'){
+export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={},type='standard',condition='sunny',palette={}){
   const rolls=history?.rolls, winner=history?.winner, cycle=rollInterval/1000;
   if(!Array.isArray(rolls)||!rolls.length||!SEATS.includes(winner)||cycle<MOVE_END)return null;
   if(!rolls.every(r=>Array.isArray(r.dice)&&r.dice.length===(type==='triple_dice'?3:2)&&r.dice.every(d=>Number.isInteger(d)&&d>=1&&d<=6)&&
@@ -57,10 +57,11 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
   const opening=openingSeconds(history),launchAt=GO+opening;
   const starts=raceTimeline(history,rollInterval).starts.map(ms=>ms/1000);
   const end=starts.at(-1)+MOVE_END;
-  const {cues,stories}=planCommentary({rolls,positions,cycle,starts,extendedTies:history.engineVersion>=4,goalAt,tieStart,tieActive,type,voice,timing:{FIRST_ROLL:starts[0],GO:launchAt,VOICE,MOVE_END,opening}});
+  const {cues,stories}=planCommentary({rolls,positions,cycle,starts,extendedTies:history.engineVersion>=4,goalAt,tieStart,tieActive,type,voice,palette,timing:{FIRST_ROLL:starts[0],GO:launchAt,VOICE,MOVE_END,opening}});
   const lastCall=cues.at(-1);
-  const winAt=Math.max(end+.15,(lastCall?.time||0)+(lastCall?.duration||0)+.09);
-  const winKey=voice['winAlt'+(winner+1)]&&rolls[0].dice[0]%2?'winAlt'+(winner+1):'win'+(winner+1);
+  const winAt=Math.max(end+.15,(lastCall?.time||0)+(lastCall?.duration||0)+.3);
+  const winOptions=(palette.seed??rolls[0].dice[0])%2?['winAlt'+(winner+1),'win'+(winner+1)]:['win'+(winner+1),'winAlt'+(winner+1)];
+  const winKey=winOptions.find(key=>voice[key]&&!palette.recent?.includes(key))||winOptions.find(key=>voice[key]);
   const win=voice[winKey]?{...voice[winKey],key:winKey,time:winAt,kind:'winner'}:null;if(win)cues.push(win);
   function sample(seconds){
     const time=Math.max(0,seconds),done=time>=end;
