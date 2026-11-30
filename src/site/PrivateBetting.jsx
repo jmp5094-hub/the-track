@@ -2,9 +2,8 @@ import {useRef,useState} from 'react';
 import {horseLabel} from '../data/horse-label.mjs';
 import {SILKS} from '../broadcast/playback.mjs';
 import './race-night.css';
-import {ThemeBadge} from './RaceTheme';
-import {raceTheme} from '../../functions/race-theme.mjs';
 import {WinnerCircle} from '../broadcast/WinnerCircle';
+import {PrivateFinishShow} from './PrivateFinishShow';
 const amount=value=>Number(value||0).toLocaleString('en-US',{maximumFractionDigits:2});
 export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false,compact=false}){
   const [selected,setSelected]=useState(0),[placed,setPlaced]=useState(()=>({...member?.bets}));const amountInput=useRef(null);
@@ -37,6 +36,7 @@ export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false,com
 }
 export function PrivateCelebration({race,result,display=false}){
   const won=!display&&Number(result?.payout)>0,winner=race.winner;
+  if(display&&race.isHost===true)return <PrivateFinishShow key={race.code||race.id||race.name+'-'+winner} race={race}/>;
   return <WinnerCircle winner={winner} name={race.horses?.[winner]} raceName={race.name} theme={race.theme} compact={!display}
     owner={race.entryMode==='auction'?race.auction?.owners?.[winner]?.username:undefined}
     label={won?'Your winning celebration':'Race winner'}>
