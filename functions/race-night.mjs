@@ -42,7 +42,7 @@ export function nightDisplayRound(race,now){
     view.totalPool=scoped.oddsView?.totalPool;
   }
   if(scoped.auction)view.auction=scoped.auction;
-  if(view.auction)delete view.auction.ownHorseId;
+  if(view.auction){delete view.auction.ownHorseId;delete view.auction.yourBid;}
   return view;
 }
 const nightView=(night,uid)=>({code:night.code,name:night.name,hostName:night.hostUsername,roundNumber:night.roundNumber,closed:night.closed===true,soundOutput:night.soundOutput||'tv',isHost:night.hostUid===uid,viewerName:privateMemberName(night,uid),

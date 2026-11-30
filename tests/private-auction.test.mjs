@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createRaceStore} from '../functions/race-store.mjs';
 import {privateRoomView} from '../functions/private-access.mjs';
 import {privateAuctionState} from '../functions/private-auction.mjs';
+import {nightDisplayRound} from '../functions/race-night.mjs';
 import {simulateV4,RACE_FORMATS,validConditions} from '../functions/race-rules.mjs';
 import {raceTimeline} from '../functions/race-timeline.mjs';
 function fixture(){
@@ -12,6 +13,14 @@ function fixture(){
   const act=(who,action,payload)=>store.privateRace(users[who],'AUCTQA',action,payload),room=()=>records.get('global/privateRaces').races.AUCTQA;
   return {users,records,before,writes,act,room,now:()=>time,advance:n=>{time+=n;}};
 }
+test('accepted bid receipt survives outbids and reconnects without exposing other bids or identities',async()=>{
+  const f=fixture();await f.act(0,'create',{entryMode:'auction',raceType:'standard',condition:'sunny',name:'Receipt QA'});
+  await f.act(1,'join');await f.act(2,'join');await f.act(0,'openAuction');await f.act(1,'auctionBid',{horse:0,amount:15});await f.act(2,'auctionBid',{horse:0,amount:20});
+  const one=privateRoomView(f.room(),f.users[1].uid,f.now()),two=privateRoomView(f.room(),f.users[2].uid,f.now());
+  assert.deepEqual(one.auction.yourBid,{horseId:0,amount:15,at:f.now()});assert.equal(two.auction.yourBid.amount,20);assert.equal(one.auction.topBid.username,f.users[2].username);
+  assert.equal(one.auction.bidderLastBids,undefined);assert.equal(JSON.stringify(one).includes(f.users[2].uid),false);assert.equal(nightDisplayRound(f.room(),f.now()).auction.yourBid,undefined);
+  await assert.rejects(()=>f.act(1,'auctionBid',{horse:0,amount:19}));assert.equal(privateRoomView(f.room(),f.users[1].uid,f.now()).auction.yourBid.amount,15);
+});
 for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type))test(`private auction ${type}/${condition}: timed lots, separate bets, owner prize and one redemption`,async()=>{
   const f=fixture(),{act,room,advance,users}=f;
   await act(0,'create',{entryMode:'auction',raceType:type,condition,name:'Private auction',started:false});for(let i=1;i<6;i++)await act(i,'join');

@@ -170,7 +170,8 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
           if(race.started||race.finished||auction?.phase!=='live'||horse!==auction.currentHorseId)throw Error('Bidding for this horse has closed');
           if(Object.values(auction.owners).some(owner=>owner?.uid===user.uid))throw Error('You already own a horse');
           if(!Number.isFinite(amount)||amount>1000000||amount<Math.max(5,(auction.topBid?.amount||0)+1))throw Error('Enter a higher bid, up to 1,000,000 play-money credits');
-          race.auction={...race.auction,highBids:{...race.auction.highBids,[horse]:{uid:user.uid,username:user.username,amount}}};
+          race.auction={...race.auction,highBids:{...race.auction.highBids,[horse]:{uid:user.uid,username:user.username,amount}},
+            bidderLastBids:{...race.auction.bidderLastBids,[user.uid]:{horseId:horse,amount,at:bidAt}}};
           if(auction.version===2&&auction.lotEndsAt-bidAt<=PRIVATE_BID_WINDOW_MS){
             race.auction.extensions={...race.auction.extensions,[horse]:(race.auction.extensions?.[horse]||0)+PRIVATE_BID_EXTENSION_MS};
             race.auction.lastExtension={horseId:horse,at:bidAt};

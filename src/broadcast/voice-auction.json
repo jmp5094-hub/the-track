@@ -1,0 +1,98 @@
+{
+  "open": {
+    "file": "auction-calls",
+    "text": "The auction is open! Pick your runner!",
+    "offset": 0,
+    "duration": 2.303015873015873
+  },
+  "next": {
+    "file": "auction-calls",
+    "text": "Next horse! Who's opening the bidding?",
+    "offset": 2.443015873015873,
+    "duration": 1.92
+  },
+  "lead": {
+    "file": "auction-calls",
+    "text": "The bid is now",
+    "offset": 4.503015873015873,
+    "duration": 1.12
+  },
+  "lead2": {
+    "file": "auction-calls",
+    "text": "New bid at",
+    "offset": 5.763015873015873,
+    "duration": 0.88
+  },
+  "once": {
+    "file": "auction-calls",
+    "text": "Going once!",
+    "offset": 6.783015873015873,
+    "duration": 1.06
+  },
+  "twice": {
+    "file": "auction-calls",
+    "text": "Going twice!",
+    "offset": 7.983015873015873,
+    "duration": 1.08
+  },
+  "last": {
+    "file": "auction-calls",
+    "text": "Ten seconds! Any more bids?",
+    "offset": 9.203015873015874,
+    "duration": 1.9600226757369614
+  },
+  "extension": {
+    "file": "auction-calls",
+    "text": "Another bid! Three more seconds!",
+    "offset": 11.303038548752834,
+    "duration": 1.9170068027210885
+  },
+  "extension2": {
+    "file": "auction-calls",
+    "text": "We're still going! Three more seconds!",
+    "offset": 13.360045351473923,
+    "duration": 2.36
+  },
+  "sold": {
+    "file": "auction-calls",
+    "text": "Sold!",
+    "offset": 15.860045351473923,
+    "duration": 0.7600226757369615
+  },
+  "sold2": {
+    "file": "auction-calls",
+    "text": "And sold!",
+    "offset": 16.760068027210885,
+    "duration": 1.2270068027210885
+  },
+  "unsold": {
+    "file": "auction-calls",
+    "text": "No bids. This horse is unsold.",
+    "offset": 18.127074829931974,
+    "duration": 2.62
+  },
+  "unsold2": {
+    "file": "auction-calls",
+    "text": "Unsold. Let's keep it moving!",
+    "offset": 20.887074829931972,
+    "duration": 1.88
+  },
+  "field": {
+    "file": "auction-calls",
+    "text": "The field is set! Meet your runners, and finish your race bets!",
+    "offset": 22.90707482993197,
+    "duration": 3.82
+  },
+  "open2": {
+    "file": "auction-calls",
+    "text": "Here we go! The bidding is open!",
+    "offset": 26.867074829931973,
+    "duration": 2.0270068027210884
+  },
+  "next2": {
+    "file": "auction-calls",
+    "text": "A new runner! Who wants this one?",
+    "offset": 29.034081632653063,
+    "duration": 1.9680272108843537
+  }
+}

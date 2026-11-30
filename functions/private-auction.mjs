@@ -22,5 +22,6 @@ export function privateAuctionView(race,uid,now){
   const state=privateAuctionState(race,now);if(!state)return null;
   const shown=bid=>bid?{username:bid.username,amount:bid.amount}:null;
   return {...state,result:state.result?{...state.result,winner:shown(state.result.winner)}:null,owners:Object.fromEntries(Object.entries(state.owners).map(([id,bid])=>[id,shown(bid)])),topBid:shown(state.topBid),
+    yourBid:race.auction?.bidderLastBids?.[uid]?{...race.auction.bidderLastBids[uid]}:null,
     ownHorseId:Object.entries(state.owners).find(([,owner])=>owner?.uid===uid)?.[0]??null};
 }
