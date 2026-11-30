@@ -1977,7 +1977,7 @@ function CountdownIntro({race,startTime,clock=gameNow}) {
       if(warmRaceHistories.size>8)warmRaceHistories.delete(warmRaceHistories.keys().next().value);
     }},()=>{});
   },[race.id,race._privateCode]);
-  return <RaceIntro raceId={race.id||race.code} condition={race.condition} startTime={startTime} clock={clock}/>;
+  return <RaceIntro raceId={race._privateCode||race.id||race.code} condition={race.condition} startTime={startTime} clock={clock} opening={openingSeconds(race)}/>;
 }
 
 // ─── PRIVATE RACE CARD ────────────────────────────────────────────────────────

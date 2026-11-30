@@ -5,9 +5,11 @@ import {useRaceAudio} from './AudioControls';
 import {raceAudio} from './audio-session';
 import './intro.css';
 import {useRacePreparation} from './race-preparation';
+import {useRaceOpening} from './useRaceOpening';
 
-export function RaceIntro({raceId,condition='sunny',startTime,clock=Date.now,controlRef,showCountdown=false,silent=false}) {
+export function RaceIntro({raceId,condition='sunny',startTime,clock=Date.now,controlRef,showCountdown=false,silent=false,opening=0}) {
   useRacePreparation({scene:true,sound:!silent});
+  useRaceOpening({raceId,startTime,clock,opening,enabled:!silent&&!controlRef});
   const audioState=useRaceAudio();
   const options=useRef({});options.current={startTime,clock,soundOn:!silent&&audioState.enabled&&audioState.voiceReady,controlRef};
   const [view,setView]=useState(null);

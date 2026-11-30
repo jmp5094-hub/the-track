@@ -1,7 +1,7 @@
 import {horseLabel} from '../data/horse-label.mjs';
 import {LivePrivateBets} from '../site/LivePrivateBets';
 import tieVoice from './voice-tie.json';
-import {startsTieRound} from '../../functions/race-timeline.mjs';
+import {startsTieRound,openingSeconds} from '../../functions/race-timeline.mjs';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {buildPlayback,describeRoll,rootingHint,LAND,MOVE,MOVE_END,PIPS,SILKS,HURDLE_SPACE} from './playback.mjs';
 import voice from './voice.json';
@@ -10,6 +10,7 @@ import storyVoice from './voice-story.json';
 import formatVoice from './voice-format.json';
 import {createCommentaryMemory} from './commentary-memory.mjs';
 import {playRaceCall,CALL_LATE} from './race-caller.mjs';
+import {useRaceOpening} from './useRaceOpening';
 import {WinnerRibbon} from './WinnerRibbon';
 import {playRaceEffect,stopRaceEffects} from './race-sound';
 import {createRaceSoundscape} from './soundscape';
@@ -73,6 +74,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     const stored=Number(readPreference(savedKey,String(backed[0]??3)));return stored>=0&&stored<6?stored:3;
   });
   const shared=presentation!=='personal',hostPresentation=presentation==='host';
+  useRaceOpening({raceId:race._privateCode||race.id,startTime,clock,opening:openingSeconds(history||race),enabled:!replay&&!silent&&(!shared||hostPresentation)});
   const follow=shared?-1:followHorse??localFollow;
   const choose=id=>{setLocalFollow(id);savePreference(savedKey,id);onFollow?.(id);};
   const [viewMode,setViewMode]=useState(()=>shared?(hostPresentation?'field':'board'):readPreference('track-view',window.matchMedia('(prefers-reduced-motion: reduce)').matches?'board':'field')==='board'?'board':'field');
@@ -111,7 +113,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     try{setFullscreenError('');if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
     catch{setFullscreenError('Fullscreen is unavailable in this browser. Use its full-screen control.');}
   }
-  const container=useRef(null),view=useRef(null),audio=useRef({}),settings=useRef({});
+  const container=useRef(null),view=useRef(null),viewPresented=useRef(false),audio=useRef({}),settings=useRef({});
   settings.current={onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady};
   function stopVoice(){const source=audio.current.source;if(source){try{source.stop();}catch{}audio.current.source=null;}}
   function prepareAudio(){
@@ -131,9 +133,9 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   useEffect(()=>()=>{stopVoice();stopRaceEffects(audio.current.context);audio.current.mix?.dispose();audio.current.mix=null;},[]);
   useEffect(()=>{
     if(viewMode==='board'){setViewStatus('board');return;}
-    let cancelled=false;setViewStatus('loading');
+    let cancelled=false;viewPresented.current=false;setViewStatus('loading');
     import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme})).then(scene=>{
-      if(cancelled){scene.dispose();return;}view.current=scene;setViewStatus('ready');
+      if(cancelled){scene.dispose();return;}view.current=scene;
     }).catch(()=>{if(!cancelled)setViewStatus('fallback');});
     return()=>{cancelled=true;view.current?.dispose();view.current=null;};
   },[viewMode,theme]);
@@ -160,11 +162,11 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       audio.current.mix?.sync(frame,{enabled:sound,paused,mix:s.audioMix},speed);
       if(!sound)stopVoice();
       if(!withEffects)stopRaceEffects(ctx);
-      if(frame.opening&&!bugled&&elapsed>=.1){
+      if(replay&&frame.opening&&!bugled&&elapsed>=.1){
         if(elapsed>=2.7||!s.soundOn||paused||document.visibilityState==='hidden')bugled=true;
         else if(withEffects)bugled=Boolean(audio.current.mix?.effect('bugle',{speed,offset:Math.max(0,elapsed-.1)}));
       }
-      if(frame.launched&&!started){started=true;if(withEffects&&elapsed<frame.launchAt+.25){if(!frame.opening||!audio.current.mix?.effect('starter',{speed}))playRaceEffect(ctx,'gate');}}
+      if((replay||!frame.opening)&&frame.launched&&!started){started=true;if(withEffects&&elapsed<frame.launchAt+.25){if(!frame.opening||!audio.current.mix?.effect('starter',{speed}))playRaceEffect(ctx,'gate');}}
       if(frame.index>=0&&frame.index!==lastRoll){lastRoll=frame.index;if(withEffects&&frame.into<.2&&!audio.current.mix?.effect('rattle',{speed}))playRaceEffect(ctx,'rattle');}
       if(frame.revealed&&frame.index!==lastMove){lastMove=frame.index;if(withEffects&&frame.into<LAND+.18&&!audio.current.mix?.effect('land',{speed}))playRaceEffect(ctx,'land');}
       const step=frame.into>=MOVE&&frame.into<MOVE_END?frame.index:-1;
@@ -181,7 +183,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       if(frame.done&&!atWire){atWire=true;if(withEffects&&elapsed<playback.end+.25){audio.current.mix?.effect('roar',{speed});audio.current.mix?.effect('victory',{level:.8,speed});}}
       if(frame.reaction&&frame.settled&&frame.index!==lastCrowd){lastCrowd=frame.index;if(withEffects&&!frame.done&&frame.into<MOVE_END+.16)audio.current.mix?.effect(frame.reaction==='tie'?'cheer':frame.reaction,{level:frame.reaction==='ooh'?.8:.7,speed});}
       const cue=frame.cue,cueTag=cue?cue.key+'@'+cue.time:'';
-      if(cue&&cueTag!==lastCue){
+      if(cue&&cueTag!==lastCue&&(cue.kind!=='open'||replay||!frame.opening)){
         const offset=frame.time-cue.time;
         if(offset>CALL_LATE)lastCue=cueTag;
         const buffer=audio.current.buffers?.[cue.file||'announcer'];
@@ -196,7 +198,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       const ui=[frame.countdown,frame.index,faceTick,frame.revealed,frame.exact.join(','),frame.progress.map(p=>p.toFixed(1)).join(','),frame.tiePending,frame.rollOffIn,frame.done,frame.shot,cueTag,frame.follow,contextLost,paused].join('|');
       if(ui!==lastPaint){lastPaint=ui;setDisplay({...frame,dice,contextLost,paused});}
       if(timestamp>=nextDraw){
-        try{view.current?.draw(frame);}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
+        try{if(view.current){view.current.draw(frame);if(!viewPresented.current){viewPresented.current=true;setViewStatus('ready');}}}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
         nextDraw=timestamp+30;
       }
       if(document.visibilityState==='visible'&&delta>.085&&delta<.5&&view.current)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
@@ -224,13 +226,16 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const leadLabel=frame?.index<0?'All six at the gate':leaders.length===6?'All six tied':leaders.map(id=>'#'+(id+1)).join(' + ');
   const followLeft=frame?frame.goal-frame.exact[follow]:spaces;
   const leaderLeft=frame?frame.goal-Math.max(...frame.active.map(id=>frame.exact[id])):spaces;
-  const flat=viewMode==='board'||viewStatus!=='ready'||frame?.contextLost;
+  const flat=viewMode==='board'||viewStatus==='fallback'||frame?.contextLost;
+  const loading=!flat&&viewStatus!=='ready';
+  const loadingView=loading&&<div className="tv-track-loading" role="status"><span>At The Track</span><strong>{frame?.index>=0?'Joining the race…':'Horses at the gate'}</strong><div aria-hidden="true">{SILKS.map((color,id)=><b key={id} style={{'--silk':color}}>{id+1}</b>)}</div></div>;
   const stageLayout=true;
   const openingText=frame?.index<0&&!frame?.countdown?(frame.launched?"And they're off!":'At the gate. Ready for the start.'):null;
   if(shared)return <section className={'cast-race'+(hostPresentation?' is-host-race':' is-board-race')+(hostPresentation&&flat?' is-board-fallback':'')} aria-label={hostPresentation?'Whole-field race broadcast':'Numbered race board'} data-race-theme={theme} data-roll={frame?.index} data-phase={frame?.tiePending?'tie-announcement':frame?.tiebreak?'roll-off':'race'}>
     <header className="cast-heading"><div><p>{replay?'Finish replay':frame?.tiebreak?frame.tieSpaces+'-space roll-off · Matching numbers only':(frame?.formatLabel||race.type)+' · '+(race.condition==='rain'?'Rain':race.condition==='fog'?'Fog':'Clear')}</p><h1>{race.name}</h1><ThemeBadge theme={theme}/></div><div className="cast-tools">{hostPresentation?<><AudioControls compact/><FullscreenButton/></>:<span>Live with the host</span>}</div></header>
     <div className="cast-race-body"><div className="cast-course">
       {hostPresentation&&<div ref={container} className="tv-viewport" aria-hidden="true"/>}
+      {hostPresentation&&loadingView}
       {frame&&flat&&<div className="cast-board"><RaceField {...{frame,names}} follow={-1} flat interactive={false}/></div>}
       {frame?.tiePending&&<div className="cast-tie" role="status"><strong>We have a tie!</strong><span>{frame.tieActive.map(i=>names[i]).join(' + ')}</span><span>{frame.tieSpaces}-space roll-off · Only matching numbers move</span><b>Starts in {frame.rollOffIn}s</b></div>}
       {frame?.done&&hostPresentation&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult}/>}
@@ -255,6 +260,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     <div className="tv-video">
       {exhibition&&<RaceIntro raceId={race.id} condition={race.condition} controlRef={controlRef} showCountdown/>}
       <div ref={container} className="tv-viewport" aria-hidden="true"/>
+      {loadingView}
       {stageLayout&&<div className="tv-overlay-dice"><DiceTray {...{frame,roll,magic,follow}}/></div>}
       {frame&&flat&&<div className="tv-board-scene"><span>{viewStatus==='loading'&&viewMode!=='board'?'Preparing trackside view':'The course'} · {frame.goal} fixed spaces</span><RaceField {...{frame,names,follow}} onFollow={choose} flat/></div>}
       {!flat&&<div className="tv-shot-label">{frame?.tiebreak?`${frame.tieSpaces}-space tiebreak`:frame?.shot==='wire'?'At the wire':frame?.shot==='contest'?'The lead changes':frame?.shot==='gate'?'At the gate':'Trackside'}</div>}

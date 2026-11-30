@@ -13,6 +13,8 @@ import {raceAudio} from '../broadcast/audio-session';
 import './private-stage.css';
 import {useRacePreparation} from '../broadcast/race-preparation';
 import {raceTheme} from '../../functions/race-theme.mjs';
+import {openingSeconds} from '../../functions/race-timeline.mjs';
+import {useRaceOpening} from '../broadcast/useRaceOpening';
 import {HolidayTrim,ThemeBadge} from './RaceTheme';
 
 export function FullscreenButton(){
@@ -41,6 +43,7 @@ export function PrivateGate({race,host=false,children,waitingContent,clock=priva
   const [now,setNow]=useState(clock);
   useEffect(()=>{const timer=setInterval(()=>setNow(clock()),100);return()=>clearInterval(timer);},[clock]);
   const starting=race.started&&!race.finished,remaining=Math.max(0,Math.ceil((privateStartAt(race)-now)/1000));
+  useRaceOpening({raceId:race.code,startTime:privateStartAt(race),clock,opening:openingSeconds(race),enabled:host&&starting});
   const presentation=oddsPresentation(race),signature=JSON.stringify(presentation);
   const plan=useMemo(()=>oddsCallPlan(JSON.parse(signature),oddsClips),[signature]);
   useOddsAnnouncement({host,starting,raceId:race.code,startTime:privateStartAt(race),clock,plan});
