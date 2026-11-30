@@ -5,7 +5,7 @@ import {winnerRollEntries,WINNER_CIRCLE_HOLD_MS} from '../src/site/winner-roll.m
 test('host winners roll uses settled prizes only, without exposing losing tickets or stakes',()=>{
   const race={isHost:true,finished:true,memberResults:{Winner:{payout:61.37,pot:5000,bets:{0:5000}},Loser:{payout:0,pot:9000},Watching:{payout:0}}};
   assert.deepEqual(winnerRollEntries(race),[{name:'Winner',total:61.37,betPayout:61.37,ownerPayout:0}]);
-  assert.equal(WINNER_CIRCLE_HOLD_MS,4000);
+  assert.equal(WINNER_CIRCLE_HOLD_MS,6000);
 });
 test('auction owner is first and a combined prize has one player entry with its exact breakdown',()=>{
   const race={isHost:true,finished:true,entryMode:'auction',memberResults:{Bettor:{payout:300.28,betPayout:300.28,ownerPayout:0},Owner:{payout:81.53,betPayout:31.28,ownerPayout:50.25},Loser:{payout:0}}};

@@ -1,4 +1,4 @@
-export const WINNER_CIRCLE_HOLD_MS=4000;
+export const WINNER_CIRCLE_HOLD_MS=6000;
 const positive=value=>Number.isFinite(Number(value))&&Number(value)>0?Number(value):0;
 
 // Only the host already receives the complete, settled results. Do not infer
