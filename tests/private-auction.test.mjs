@@ -22,7 +22,7 @@ for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditio
     await act(id,'auctionBid',{horse:id,amount:5+id});
     await assert.rejects(()=>act((id+1)%6,'auctionBid',{horse:id,amount:5+id}),/higher|own/);
     if(id>0)await assert.rejects(()=>act(0,'auctionBid',{horse:id,amount:100}),/own/);
-    await act(id,'confirm',{0:1,1:1,2:1,3:1,4:1,5:1});advance(30000);
+    await act(id,'confirm',{0:1,1:1,2:1,3:1,4:1,5:1});advance(33000);
   }
   const auction=privateAuctionState(room(),f.now());assert.equal(auction.phase,'complete');assert.equal(auction.pot,45);assert.equal(Object.keys(auction.owners).length,6);
   const guestView=privateRoomView(room(),users[1].uid,f.now());assert.equal(guestView.auction.owners[0].uid,undefined);assert.equal(guestView.members[users[0].username].bets,undefined);assert.equal(guestView.oddsView,undefined);
@@ -38,7 +38,31 @@ for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditio
 test('unsold lots, invalid values and late bids cannot change auction prizes',async()=>{
   const f=fixture();await f.act(0,'create',{entryMode:'auction',raceType:'standard',condition:'sunny',started:false});await f.act(1,'join');await f.act(0,'openAuction');
   for(const amount of [NaN,Infinity,-1,4,1000001])await assert.rejects(()=>f.act(1,'auctionBid',{horse:0,amount}),/higher/);
-  f.advance(30000);await assert.rejects(()=>f.act(1,'auctionBid',{horse:0,amount:100}),/closed/);f.advance(150000);
+  f.advance(30000);await assert.rejects(()=>f.act(1,'auctionBid',{horse:0,amount:100}),/closed/);f.advance(168000);
   const auction=privateAuctionState(f.room(),f.now());assert.equal(auction.pot,0);assert.ok(Object.values(auction.owners).every(owner=>owner===null));await f.act(0,'start');
   await assert.rejects(()=>f.act(0,'openAuction'),/cannot/);await assert.rejects(()=>f.act(1,'auctionBid',{horse:5,amount:10}),/closed/);
+});
+
+test('late accepted bids extend the shared close by three seconds, without changing accepted owners',async()=>{
+  const f=fixture();await f.act(0,'create',{entryMode:'auction',raceType:'standard',condition:'sunny',started:false});await f.act(1,'join');await f.act(2,'join');await f.act(0,'openAuction');const start=f.now();
+  f.advance(19999);await f.act(1,'auctionBid',{horse:0,amount:5});assert.equal(privateAuctionState(f.room(),f.now()).lotEndsAt,start+30000);
+  f.advance(1);await f.act(2,'auctionBid',{horse:0,amount:6});assert.equal(privateAuctionState(f.room(),f.now()).lotEndsAt,start+33000);
+  await assert.rejects(()=>f.act(1,'auctionBid',{horse:0,amount:6}),/higher/);assert.equal(f.room().auction.extensions[0],3000);
+  await f.act(1,'auctionBid',{horse:0,amount:7});assert.equal(f.room().auction.extensions[0],3000,'remaining time above ten seconds does not extend again');
+  f.advance(3000);await f.act(2,'auctionBid',{horse:0,amount:8});assert.equal(privateAuctionState(f.room(),f.now()).lotEndsAt,start+36000);assert.equal(f.room().auction.extensions[0],6000);
+  f.advance(12999);assert.equal(privateAuctionState(f.room(),f.now()).phase,'live');f.advance(1);const result=privateAuctionState(f.room(),f.now());assert.equal(result.phase,'result');assert.equal(result.result.winner.username,'Player 2');assert.equal(result.result.winner.amount,8);assert.equal(result.nextLotAt,start+39000);
+  await assert.rejects(()=>f.act(1,'auctionBid',{horse:0,amount:100}),/closed/);await assert.rejects(()=>f.act(0,'start'),/six auction lots/);
+  const view=privateRoomView(f.room(),f.users[1].uid,f.now()).auction;assert.equal(view.result.winner.uid,undefined);assert.equal(view.owners[0].uid,undefined);assert.equal(view.highBids,undefined);
+  f.advance(2999);assert.equal(privateAuctionState(f.room(),f.now()).phase,'result');f.advance(1);const next=privateAuctionState(f.room(),f.now());assert.equal(next.phase,'live');assert.equal(next.currentHorseId,1);assert.equal(next.lotEndsAt,start+69000);await assert.rejects(()=>f.act(2,'auctionBid',{horse:1,amount:10}),/own/);
+});
+
+test('all six lots include a three-second sold or unsold presentation, including the final horse',()=>{
+  const race={entryMode:'auction',auction:{version:2,startedAt:1000,extensions:{},highBids:{0:{uid:'a',username:'A',amount:5},5:{uid:'b',username:'B',amount:20}}}};
+  for(let id=0;id<6;id++){const close=1000+id*33000+30000;assert.equal(privateAuctionState(race,close-1).currentHorseId,id);const result=privateAuctionState(race,close);assert.equal(result.phase,'result');assert.equal(result.result.horseId,id);assert.equal(Object.keys(result.owners).length,id+1);assert.equal(result.result.winner?.amount??null,id===0?5:id===5?20:null);assert.equal(privateAuctionState(race,close+2999).phase,'result');}
+  assert.equal(privateAuctionState(race,199000).phase,'complete');assert.equal(privateAuctionState(race,199000).pot,25);
+});
+
+test('auctions already open on the old schedule keep their original deadlines and prizes',()=>{
+  const race={entryMode:'auction',auction:{startedAt:1000,highBids:{0:{uid:'a',username:'A',amount:9}}}};
+  assert.equal(privateAuctionState(race,30999).currentHorseId,0);const next=privateAuctionState(race,31000);assert.equal(next.phase,'live');assert.equal(next.currentHorseId,1);assert.equal(next.lotEndsAt,61000);assert.equal(next.owners[0].amount,9);assert.equal(privateAuctionState(race,181000).phase,'complete');
 });

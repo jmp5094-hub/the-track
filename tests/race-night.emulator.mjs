@@ -53,8 +53,8 @@ test('Race Night: persistent guests, isolated TV, immutable rounds, auction priz
     });
     await t.test('carried guests bid in the next auction and their owner prize stays outside the bank',async()=>{
       await act(host,'openAuction',{roundNumber:2});let race=await raw(2);const winner=simulateV4(race.raceType,race.condition,race.seed).winner;
-      await db.doc(`privateNights/${code}/rounds/2`).update({[`races.${code}-2.auction.startedAt`]:Date.now()-winner*30000-1000});await act(guest,'auctionBid',{roundNumber:2,data:{horse:winner,amount:25}});
-      await db.doc(`privateNights/${code}/rounds/2`).update({[`races.${code}-2.auction.startedAt`]:Date.now()-181000});await act(host,'start',{roundNumber:2});await db.doc(`privateNights/${code}/rounds/2`).update({[`races.${code}-2.startedAt`]:Date.now()-1000000});await act(guest,'settle',{roundNumber:2});
+      await db.doc(`privateNights/${code}/rounds/2`).update({[`races.${code}-2.auction.startedAt`]:Date.now()-winner*33000-1000});await act(guest,'auctionBid',{roundNumber:2,data:{horse:winner,amount:25}});
+      await db.doc(`privateNights/${code}/rounds/2`).update({[`races.${code}-2.auction.startedAt`]:Date.now()-199000});await act(host,'start',{roundNumber:2});await db.doc(`privateNights/${code}/rounds/2`).update({[`races.${code}-2.startedAt`]:Date.now()-1000000});await act(guest,'settle',{roundNumber:2});
       const result=(await read(guest)).race.memberResults['Cousin Sarah'];assert.equal(result.ownerPayout,25);assert.equal(result.payout,25);assert.equal(result.betPayout,0);
       assert.equal((await db.doc('users/'+host.uid).get()).data().balance,765);assert.equal((await db.doc('users/'+member.uid).get()).data().balance,765);for(const collection of ['users','bets','bank','history'])assert.equal((await db.doc(collection+'/'+guest.uid).get()).exists,false);
     });

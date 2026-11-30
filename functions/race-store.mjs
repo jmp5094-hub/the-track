@@ -4,7 +4,7 @@ import {privateSeed,ENGINE_VERSION} from './race-rules.mjs';
 import {ODDS_SECONDS,bettingClosesAt,privateStartAt} from './race-timing.mjs';
 import {privateHostUid,privateMemberName} from './private-access.mjs';
 import {availableMemberName,validInviteToken} from './private-invites.mjs';
-import {privateAuctionState} from './private-auction.mjs';
+import {privateAuctionState,PRIVATE_BID_WINDOW_MS,PRIVATE_BID_EXTENSION_MS} from './private-auction.mjs';
 
 export const money=value=>Math.round(Number(value)*100)/100;
 export function cleanTicket(input) {
@@ -163,14 +163,18 @@ export function createRaceStore({ref,transact},{clock=Date.now}={}) {
         if(action==='openAuction'){
           if(privateHostUid(race)!==user.uid)throw Object.assign(Error('Only the host can open the auction'),{code:'permission-denied'});
           if(race.entryMode!=='auction'||race.started||race.finished)throw Error('This auction cannot be opened');
-          if(!Number.isFinite(race.auction?.startedAt))race.auction={startedAt:clock(),highBids:{}};
+          if(!Number.isFinite(race.auction?.startedAt))race.auction={version:2,startedAt:clock(),highBids:{},extensions:{}};
         }
         if(action==='auctionBid'){
-          const auction=privateAuctionState(race,clock()),horse=payload.horse,amount=money(payload.amount);
+          const bidAt=clock(),auction=privateAuctionState(race,bidAt),horse=payload.horse,amount=money(payload.amount);
           if(race.started||race.finished||auction?.phase!=='live'||horse!==auction.currentHorseId)throw Error('Bidding for this horse has closed');
           if(Object.values(auction.owners).some(owner=>owner?.uid===user.uid))throw Error('You already own a horse');
           if(!Number.isFinite(amount)||amount>1000000||amount<Math.max(5,(auction.topBid?.amount||0)+1))throw Error('Enter a higher bid, up to 1,000,000 play-money credits');
           race.auction={...race.auction,highBids:{...race.auction.highBids,[horse]:{uid:user.uid,username:user.username,amount}}};
+          if(auction.version===2&&auction.lotEndsAt-bidAt<=PRIVATE_BID_WINDOW_MS){
+            race.auction.extensions={...race.auction.extensions,[horse]:(race.auction.extensions?.[horse]||0)+PRIVATE_BID_EXTENSION_MS};
+            race.auction.lastExtension={horseId:horse,at:bidAt};
+          }
         }
         if(action==='redeem'){
           const isHost=privateHostUid(race)===user.uid;

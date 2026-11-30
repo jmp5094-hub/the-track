@@ -33,10 +33,10 @@ export function PrivateStage({children,host=false,theme}){
   },[]);
   return createPortal(<section ref={root} className={'track-app private-stage'+(host?' is-host-stage':' is-player-stage')} aria-label={host?'Host race presentation':'Your race board'} data-race-theme={raceTheme(theme)}><HolidayTrim theme={theme}/>{children}</section>,document.body);
 }
-export function PrivateDialog({title,onClose,children}){
+export function PrivateDialog({title,onClose,children,className=''}){
   const dialog=useRef(null),close=useRef(null);
   useEffect(()=>{const previous=document.activeElement;dialog.current.showModal();close.current.focus();return()=>{if(previous?.isConnected)previous.focus({preventScroll:true});};},[]);
-  return <dialog ref={dialog} className="cast-dialog" aria-label={title} onCancel={e=>{e.preventDefault();onClose();}}><header><h2>{title}</h2><button ref={close} className="cast-button" onClick={onClose}>Close</button></header><div className="cast-dialog-content">{children}</div></dialog>;
+  return <dialog ref={dialog} className={'cast-dialog '+className} aria-label={title} onCancel={e=>{e.preventDefault();onClose();}}><header><h2>{title}</h2><button ref={close} className="cast-button" onClick={onClose}>Close</button></header><div className="cast-dialog-content">{children}</div></dialog>;
 }
 export function PrivateGate({race,host=false,children,waitingContent,clock=privateRaceNow}){
   useRacePreparation({scene:host,sound:host});

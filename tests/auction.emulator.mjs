@@ -26,13 +26,14 @@ test('private auction callable protects guest identities, concurrent bids, bank 
       await assert.rejects(()=>act(guest,'openAuction'),denied);await assert.rejects(()=>act(outsider,'auctionBid',{horse:0,amount:5}),denied);await assert.rejects(()=>act(host,'start'),/six auction lots/);
       await act(host,'openAuction');
     });
-    await t.test('simultaneous equal bids accept exactly one highest bidder',async()=>{
+    await t.test('simultaneous late equal bids accept one bidder and one extension',async()=>{
+      await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-21000});
       const attempts=await Promise.allSettled([act(guest,'auctionBid',{horse:0,amount:15,uid:host.uid}),act(other,'auctionBid',{horse:0,amount:15,uid:host.uid})]);
       assert.equal(attempts.filter(r=>r.status==='fulfilled').length,1);
       const race=(await db.doc('global/privateRaces').get()).data().races.AUCTQA,top=race.auction.highBids[0];
-      assert.ok([guest.uid,other.uid].includes(top.uid));assert.equal(top.amount,15);
+      assert.ok([guest.uid,other.uid].includes(top.uid));assert.equal(top.amount,15);assert.equal(race.auction.extensions[0],3000);
       const view=(await guest.call('readPrivateRooms')).races.AUCTQA;assert.equal(view.auction.topBid.uid,undefined);assert.equal(view.auction.highBids,undefined);
-      await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-31000});
+      await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-37000});
       await assert.rejects(()=>act(guest,'auctionBid',{horse:0,amount:100}),/closed/);
       const winner=clients.find(c=>c.uid===top.uid);await assert.rejects(()=>act(winner,'auctionBid',{horse:1,amount:20}),/own/);
     });
@@ -40,8 +41,8 @@ test('private auction callable protects guest identities, concurrent bids, bank 
       for(const c of [guest,other])await act(c,'confirm',{0:1,1:1,2:1,3:1,4:1,5:1});
       let raw=(await db.doc('global/privateRaces').get()).data().races.AUCTQA;
       const outcome=simulateV4(raw.raceType,raw.condition,raw.seed);
-      if(outcome.winner!==0){await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-outcome.winner*30000-1000});await act(host,'auctionBid',{horse:outcome.winner,amount:5});}
-      await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-181000});
+      if(outcome.winner!==0){await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-outcome.winner*33000-4000});await act(host,'auctionBid',{horse:outcome.winner,amount:5});}
+      await db.doc('global/privateRaces').update({'races.AUCTQA.auction.startedAt':Date.now()-202000});
       const started=await act(host,'start');assert.equal(started.race.countdownSeconds,20);
       const view=(await guest.call('readPrivateRooms')).races.AUCTQA;assert.equal(view.members.other.bets,undefined);assert.equal(view.oddsView.totalPool,12);assert.ok(view.oddsView.horses.every(row=>row.odds===6&&!('totalOnHorse' in row)));assert.equal(view.auction.phase,'complete');
       await db.doc('global/privateRaces').update({'races.AUCTQA.startedAt':Date.now()-1000000});
