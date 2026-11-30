@@ -1,5 +1,6 @@
 import {useCallback,useMemo,useRef,useState} from 'react';
 import {Broadcast} from './Broadcast';
+import {WinnerCircle} from './WinnerCircle';
 import {buildPlayback} from './playback.mjs';
 import {OPENING_SECONDS} from '../../functions/race-timeline.mjs';
 import {INTRO_SECONDS} from './intro-plan.mjs';
@@ -35,7 +36,7 @@ export default function Exhibition(){
       <button type="button" onClick={()=>go(-INTRO_SECONDS,false)}>Restart</button>
       <button type="button" aria-label="Playback speed" onClick={()=>{const next=speed===1?2:1;control.current.speed=next;setSpeed(next);}}>{speed}×</button>
     </div>
-    <Broadcast key={race.id} race={race} history={history} names={names} replay exhibition controlRef={control} followHorse={follow} onFollow={setFollow}
-      onFinish={finish} onReplayWinningRoll={()=>go(playback.winningRollAt-.05)}/>
+    {finished?<WinnerCircle winner={history.winner} name={names[history.winner]} raceName={race.name}/>:<Broadcast key={race.id} race={race} history={history} names={names} replay exhibition controlRef={control} followHorse={follow} onFollow={setFollow}
+      onFinish={finish} onReplayWinningRoll={()=>go(playback.winningRollAt-.05)}/>}
   </main>;
 }

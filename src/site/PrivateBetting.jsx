@@ -4,6 +4,7 @@ import {SILKS} from '../broadcast/playback.mjs';
 import './race-night.css';
 import {ThemeBadge} from './RaceTheme';
 import {raceTheme} from '../../functions/race-theme.mjs';
+import {WinnerCircle} from '../broadcast/WinnerCircle';
 const amount=value=>Number(value||0).toLocaleString('en-US',{maximumFractionDigits:2});
 export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false,compact=false}){
   const [selected,setSelected]=useState(0),[placed,setPlaced]=useState(()=>({...member?.bets}));const amountInput=useRef(null);
@@ -35,6 +36,10 @@ export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false,com
   return <form className="night-betting" onSubmit={confirm} aria-label="Place your bets"><p className="track-kicker">Choose your numbers</p><h2>Who are you backing?</h2>{onWatch&&!member?.confirmed&&<button type="button" className="track-secondary private-watch-button" disabled={pending} onClick={()=>watch(true)}>Ready without bets</button>}<div className="night-horse-cards">{Array.from({length:6},(_,id)=><div className={'night-horse-card'+(Number(draft[id])>0?' is-backed':'')} key={id} style={{'--silk':SILKS[id]}}><div className="night-horse-title"><b aria-hidden="true">{id+1}</b><strong>{horseLabel(id,race.horses?.[id])}</strong></div><label>Amount<input aria-label={'Bet on '+horseLabel(id,race.horses?.[id])} type="number" inputMode="decimal" min="0" max="1000000" step="0.01" value={draft[id]??''} placeholder="0" disabled={pending} onChange={e=>update(id,e.target.value)}/></label><div className="night-quick-add">{[1,5,10].map(value=><button type="button" key={value} disabled={pending} aria-label={`Add ${value} to horse #${id+1}`} onClick={()=>update(id,Math.round(((Number(draft[id])||0)+value)*100)/100)}>+{value}</button>)}<button type="button" aria-label={'Clear horse #'+(id+1)} disabled={pending||!draft[id]} onClick={()=>update(id,'')}>Clear</button></div></div>)}</div><div className="night-confirm-bar"><span>Your total <strong>{amount(total)}</strong></span><button className="track-primary" disabled={pending||total<=0}>{pending?'Confirming…':'Confirm my bets'}</button></div>{error&&<p role="alert">{error}</p>}</form>;
 }
 export function PrivateCelebration({race,result,display=false}){
-  const won=Number(result?.payout)>0,winner=race.winner;
-  return <section className={'night-celebration'+(won?' is-personal-win':'')} style={{'--silk':SILKS[winner]}} aria-label={won?'Your winning celebration':'Race winner'} data-race-theme={raceTheme(race.theme)}><ThemeBadge theme={race.theme}/><div className="night-winner-number" aria-hidden="true">{winner+1}</div><p className="track-kicker">{won?'Your ticket won!':display?'First across the wire':'Race complete'}</p><h2>{horseLabel(winner,race.horses?.[winner])}</h2><p>{won?<>Your prize <strong>{amount(result.payout)}</strong></>:display?'What a finish.':'Thanks for racing with us.'}</p>{won&&<span>Show your winning ticket to the host below.</span>}</section>;
+  const won=!display&&Number(result?.payout)>0,winner=race.winner;
+  return <WinnerCircle winner={winner} name={race.horses?.[winner]} raceName={race.name} theme={race.theme} compact={!display}
+    owner={race.entryMode==='auction'?race.auction?.owners?.[winner]?.username:undefined}
+    label={won?'Your winning celebration':'Race winner'}>
+    {won&&<><p><strong>Your ticket won!</strong></p><p>Your prize <strong>{amount(result.payout)}</strong></p><small>Show your winning ticket to the host below.</small></>}
+  </WinnerCircle>;
 }

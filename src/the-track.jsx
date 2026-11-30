@@ -4440,11 +4440,11 @@ function ConfettiPieces({ color }) {
 }
 
 // ─── PAYOUT SCREEN ────────────────────────────────────────────────────────────
-function PayoutScreen({ race, bets, totalPot, odds, winner, userBalance, onPlayAgain, onLobby }) {
+function PayoutScreen({ race, bets, totalPot, odds, winner, userBalance, onPlayAgain, onLobby, auctionOwners }) {
   const [replaying,setReplaying]=useState(null);
   return <>
     <RaceResultView race={race} names={HORSES.map(h=>horseName(race,h.id))} winner={winner}
-      bets={bets} odds={odds} userBalance={userBalance} onReplay={()=>setReplaying('full')} onWatchWinningRoll={()=>setReplaying('finish')} onLobby={onLobby}/>
+      bets={bets} odds={odds} userBalance={userBalance} owner={auctionOwners?.[winner]?.username} onReplay={()=>setReplaying('full')} onWatchWinningRoll={()=>setReplaying('finish')} onLobby={onLobby}/>
     {replaying&&<RaceReplayScreen race={race} clip={replaying} onClose={()=>setReplaying(null)}/>}
   </>;
 }
@@ -5236,7 +5236,7 @@ function App() {
       {screen==="lobby" && !showAuction && <LobbyScreen schedule={schedule} now={now} onEnterRace={handleEnterRace} userBets={userBets} friendRaces={friendRaces} sharedPot={sharedPot}/>}
       {screen==="detail" && liveSelectedRace && <RaceDetailScreen race={liveSelectedRace} user={user} now={now} onBack={goLobby} onConfirmBets={handleBetsConfirm} confirmedBets={bets} confirmedPot={totalPot} sharedPot={sharedPot[liveSelectedRace?.id]||null} onRaceStart={handleRaceStart} devForceStart={false} onDevForceStart={()=>{}} chatMsgs={chatMsgs} setChatMsgs={setChatMsgs} chatOpen={chatOpen} setChatOpen={setChatOpen} chatUnread={chatUnread} setChatUnread={setChatUnread}/>}
       {screen==="race"   && liveSelectedRace && <RaceScreen key={liveSelectedRace.id} race={{...liveSelectedRace, nowMs:now}} bets={bets} totalPot={sharedPot[liveSelectedRace?.id]?.totalPot||totalPot} onRaceEnd={handleRaceEnd} user={user} chatMsgs={chatMsgs} setChatMsgs={setChatMsgs} chatOpen={chatOpen} setChatOpen={setChatOpen} chatUnread={chatUnread} setChatUnread={setChatUnread} auctionOwners={auctionOwners}/>}
-      {screen==="payout"         && liveSelectedRace && winner!==null && <PayoutScreen race={liveSelectedRace} bets={bets} totalPot={totalPot} odds={odds} winner={winner} userBalance={user.balance} onPlayAgain={()=>setShowRaceReplay(liveSelectedRace)} onLobby={goLobby}/>}
+      {screen==="payout"         && liveSelectedRace && winner!==null && <PayoutScreen race={liveSelectedRace} bets={bets} totalPot={totalPot} odds={odds} winner={winner} userBalance={user.balance} auctionOwners={auctionOwners} onPlayAgain={()=>setShowRaceReplay(liveSelectedRace)} onLobby={goLobby}/>}
       {screen==="private-payout"  && liveSelectedRace && winner!==null && <PrivatePayoutScreen race={liveSelectedRace} winner={winner} user={user} onLobby={goLobby}/>}
     </div>
   );
