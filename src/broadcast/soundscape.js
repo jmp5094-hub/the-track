@@ -1,6 +1,6 @@
 import {raceAudioPlan} from './audio-plan.mjs';
 import {raceAudio} from './audio-session';
-const files={crowd:'crowd.mp3',pulse:'pulse.mp3',hooves:'hooves.mp3',roar:'roar.mp3',rattle:'dice-rattle.mp3',land:'dice-land.mp3',cheer:'cheer.mp3',ooh:'ooh.mp3',victory:'victory.mp3',bugle:'start-bugle.mp3',starter:'starter-shot.mp3'};
+const files={crowd:'crowd.mp3',music:'derby-race-v1.mp3',hooves:'hooves.mp3',roar:'roar.mp3',rattle:'dice-rattle.mp3',land:'dice-land.mp3',cheer:'cheer.mp3',ooh:'ooh.mp3',victory:'victory.mp3',bugle:'start-bugle.mp3',starter:'starter-shot.mp3'};
 const downloads=new Map();
 const getBytes=key=>{
   if(!downloads.has(key))downloads.set(key,fetch(import.meta.env.BASE_URL+'broadcast/audio/'+files[key]).then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer();}).catch(e=>{downloads.delete(key);throw e;}));
@@ -23,9 +23,9 @@ export function createRaceSoundscape(ctx){
     if(!plan.active){if(wasActive||shots.size)stop();return;}
     if(!plan.effects&&shots.size){for(const source of shots){try{source.stop();}catch{}}shots.clear();}
     wasActive=true;
-    for(const [key,volume] of [['crowd',plan.crowd],['pulse',plan.music]]){
+    for(const [key,volume] of [['crowd',plan.crowd],['music',plan.music]]){
       if(!loops.has(key)&&buffers[key]&&volume>0){
-        const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffers[key];source.loop=true;gain.gain.value=0;source.connect(gain).connect(raceAudio.output(key==='pulse'?'music':'ambience'));
+        const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffers[key];source.loop=true;gain.gain.value=0;source.connect(gain).connect(raceAudio.output(key==='music'?'music':'ambience'));
         source.start(0,Math.max(0,frame.time) % source.buffer.duration);loops.set(key,{source,gain});
       }
       const loop=loops.get(key);if(loop){loop.source.playbackRate.setTargetAtTime(speed,ctx.currentTime,.06);loop.gain.gain.setTargetAtTime(volume,ctx.currentTime,.09);}
