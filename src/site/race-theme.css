@@ -28,3 +28,46 @@
 .night-prize[data-race-theme="christmas"]:after{content:'✦';position:absolute;top:10px;right:14px;font-size:23px;color:#d4af65;pointer-events:none}
 @media(orientation:landscape) and (max-height:600px){.christmas-trim{height:9px}.christmas-preview{padding:14px 12px 10px;gap:10px}.christmas-preview-art{width:60px;height:50px}.christmas-preview strong{font-size:18px}.christmas-preview p{font-size:11px}.race-theme-badge{font-size:9px}.race-theme-badge svg{width:10px;height:12px}}
 @media(max-width:380px){.christmas-preview{gap:10px;padding-inline:10px}.christmas-preview-art{width:55px}.christmas-preview strong{font-size:19px}}
+
+/* A winter meeting, carried through the room without adding layout height. */
+[data-race-theme="christmas"]{--holiday-holly:url('./christmas-holly.svg');--holiday-woods:url('./christmas-woods.svg')}
+.christmas-trim{height:27px;border-top:3px solid #34543b}.christmas-trim svg{filter:drop-shadow(0 2px 4px #f4c67166)}
+.christmas-scenery{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:var(--holiday-woods) right bottom/min(700px,90vw) auto no-repeat;opacity:.7}
+.christmas-scenery:before{content:"";position:absolute;right:0;top:14px;width:clamp(110px,18vw,230px);height:170px;background:var(--holiday-holly) right top/contain no-repeat;opacity:.48}
+.christmas-snowfall{position:absolute;inset:0;overflow:hidden;mask-image:linear-gradient(90deg,#000,transparent 24%,transparent 76%,#000)}
+.christmas-snowfall i{position:absolute;top:-5vh;left:var(--x);width:var(--size);height:var(--size);border-radius:50%;background:#f3f2e5;opacity:.65;animation:christmas-snow var(--duration) var(--delay) linear infinite}
+@keyframes christmas-snow{from{transform:translate3d(0,-10px,0)}to{transform:translate3d(var(--drift),110vh,0)}}
+.race-night[data-race-theme="christmas"],.track-invite-app[data-race-theme="christmas"]{isolation:isolate;background:radial-gradient(ellipse at 0 0,#763c3c70,transparent 40%),radial-gradient(ellipse at 100% 60%,#30553e88,transparent 60%),#10271e}
+.race-night[data-race-theme="christmas"]>.night-header,.race-night[data-race-theme="christmas"]>.night-main,.private-stage[data-race-theme="christmas"]>.cast-stage-content,.private-stage[data-race-theme="christmas"]>.cast-host-bar{position:relative;z-index:1}
+.private-stage:has(.is-host-race)>.christmas-scenery .christmas-snowfall{display:none}
+[data-race-theme="christmas"] .night-header{background:linear-gradient(100deg,#492c2dd9,#17382de8 65%);border-bottom:1px solid #dab77680}
+.race-theme-badge{background:#6c3438;border:1px solid #cda66c80;border-radius:20px;padding:1px 7px;color:#f5dfb1}.race-theme-badge svg{color:#c1d4ae}
+[data-race-theme="christmas"] :is(.night-welcome,.cast-intro,.night-tv-welcome),.night-setup[data-race-theme="christmas"]{background-image:var(--holiday-holly),radial-gradient(ellipse at 0 0,#73383b66,transparent 75%);background-position:right top,center;background-size:clamp(100px,18vw,190px) auto,cover;background-repeat:no-repeat;border-color:#cba97480;box-shadow:inset 0 3px #d9dfcc}
+[data-race-theme="christmas"] .cast-dialog .private-ready-players>header{background:var(--holiday-holly) right top/95px auto no-repeat}
+[data-race-theme="christmas"] :is(.private-ready-board li,.cast-field-card>div,.auction-field li){border-color:#bb9c6370;background:linear-gradient(110deg,#31503c,#1c3429);box-shadow:inset 0 2px #dbe3d266}
+[data-race-theme="christmas"] .private-ready-board li:nth-child(even){background:linear-gradient(110deg,#593235,#233a2c)}
+.night-betting[data-race-theme="christmas"] .night-horse-card{position:relative;overflow:hidden;border-color:#bfa16b99;background:var(--holiday-holly) right -12px top -23px/70px auto no-repeat,linear-gradient(125deg,#304b38,#1b3428);box-shadow:inset 0 3px #e0e6d8}
+.night-betting[data-race-theme="christmas"] .night-horse-card:nth-child(even){background:var(--holiday-holly) right -12px top -23px/70px auto no-repeat,linear-gradient(125deg,#573337,#263b2d)}
+.night-betting[data-race-theme="christmas"] .night-horse-card:is(.is-selected,.is-backed){border-color:#f0d393;box-shadow:inset 0 3px #eff1dd,0 0 0 1px #cba86f88;background-color:#374c33}
+.night-betting[data-race-theme="christmas"] .night-bet-pick .night-bet-name{position:relative;text-shadow:0 1px 3px #16241a}
+.night-betting[data-race-theme="christmas"] .night-bet-editor{background:linear-gradient(115deg,#483135,#233b2c 60%);border-color:#c39d64;box-shadow:inset 0 2px #d6dfcb}
+.night-betting[data-race-theme="christmas"] .night-confirm-bar{background:linear-gradient(90deg,#4c2e31e8,#173126f5);border-color:#cba974}
+.night-ticket-summary[data-race-theme="christmas"]{position:relative;background:var(--holiday-holly) right top/110px auto no-repeat,linear-gradient(130deg,#304d38,#192f26);border-color:#c9a66a;box-shadow:inset 0 4px #dce4d4}
+.night-ticket-summary[data-race-theme="christmas"]>.track-kicker{color:#f0d49a;padding-right:55px}
+[data-race-theme="christmas"] .night-invite-identity{background:var(--holiday-woods) center bottom/cover no-repeat}
+[data-race-theme="christmas"] :is(.night-qr,.ready-join canvas,.ready-join img){outline:3px solid #bb9b63;outline-offset:4px}
+.track-private-auction.private-auction-show[data-race-theme="christmas"]{position:relative;background:linear-gradient(130deg,#4d3034,#193428 65%);border-color:#d1ac72;box-shadow:inset 0 3px #dfe5d2}
+.track-private-auction[data-race-theme="christmas"]:before{content:"";position:absolute;right:0;top:8px;width:135px;height:110px;opacity:.22;background:var(--holiday-holly) right top/contain no-repeat;pointer-events:none}
+.track-private-auction[data-race-theme="christmas"]>:is(.private-auction-heading,.private-auction-main,.private-auction-summary,.private-auction-privacy){position:relative;z-index:1}
+.track-private-auction[data-race-theme="christmas"]>.christmas-trim{height:12px;border-top:0}
+.track-private-auction[data-race-theme="christmas"] .private-auction-leader{background:linear-gradient(110deg,#67393b,#243c2c);border-color:#cfa66c}
+.track-private-auction[data-race-theme="christmas"] .private-auction-summary{background:#173024d9;border-color:#bd9c6866}
+.track-private-auction[data-race-theme="christmas"] .private-auction-result{background:var(--holiday-holly) right top/120px auto no-repeat,radial-gradient(ellipse at center,#4c5135,#173024)}
+.winner-circle[data-race-theme="christmas"] .winner-circle-copy{background:var(--holiday-holly) right top/clamp(80px,13vw,180px) auto no-repeat}
+.winner-roll[data-race-theme="christmas"]{background:var(--holiday-holly) right top/clamp(100px,15vw,220px) auto no-repeat,radial-gradient(ellipse at 0 0,#62343888,transparent 65%),#173125;border-color:#d1ac72}
+.winner-roll[data-race-theme="christmas"] .winner-roll-player.is-auction-winner{background:linear-gradient(90deg,#71383c70,transparent)}
+.night-prize[data-race-theme="christmas"]{background:var(--holiday-holly) right top/95px auto no-repeat,linear-gradient(130deg,#4c3032,#1c3729);box-shadow:inset 0 2px #e5e9da}.night-prize[data-race-theme="christmas"]:after{content:none}
+.christmas-preview{padding-top:30px;background:var(--holiday-woods) right bottom/260px auto no-repeat,linear-gradient(120deg,#513237,#193a29)}
+@media(orientation:landscape) and (max-height:600px){.christmas-trim{height:12px;border-top-width:2px}.christmas-scenery{background-size:350px auto}.christmas-scenery:before{width:110px;height:90px;opacity:.3}.christmas-preview{padding-top:17px}.race-theme-badge{padding:1px 5px}.night-betting[data-race-theme="christmas"] .night-horse-card{background-size:48px auto,cover}}
+@media(max-width:600px) and (orientation:portrait){.christmas-trim{height:19px}.christmas-scenery{background-size:430px auto;background-position:right -70px bottom}.night-betting[data-race-theme="christmas"] .night-horse-card{background-size:56px auto,cover}.is-betting-room[data-race-theme="christmas"]>.night-header{background:linear-gradient(100deg,#623438,#203e2e);padding-top:9px}}
+@media(prefers-reduced-motion:reduce){.christmas-snowfall i{animation:none;top:var(--rest-y);opacity:.4}}

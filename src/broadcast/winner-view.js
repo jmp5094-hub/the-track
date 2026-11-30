@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {loadRacehorse,makeRacehorseFactory} from './racehorse';
 import {letterTexture} from './textures';
+import {createChristmasSnow} from './christmas';
 
 function release(...roots){
   const resources=new Set();
@@ -60,6 +61,11 @@ export async function createWinnerView(container,{winner,theme,signal}){
       const ring=new THREE.Mesh(new THREE.TorusGeometry(radius,.018,8,96),new THREE.MeshStandardMaterial({color:'#dfbd7a',metalness:.55,roughness:.4}));
       ring.rotation.x=Math.PI/2;ring.position.y=.123;scene.add(ring);
     }
+    const snowfall=theme==='christmas'?createChristmasSnow(THREE,scene,{minimum:-3.5,maximum:3.5,near:-3,far:1,height:4,count:55,size:.055}):null;
+    if(snowfall){
+      const snowEdge=new THREE.Mesh(new THREE.TorusGeometry(2.22,.045,8,96),new THREE.MeshStandardMaterial({color:'#e3ece5',roughness:1}));
+      snowEdge.rotation.x=Math.PI/2;snowEdge.position.y=.16;scene.add(snowEdge);
+    }
     const aim=new THREE.Vector3(0,1.05,0),direction=new THREE.Vector3(3,1.5,6).normalize();
     const started=performance.now();let last=0;
     draw=()=>{
@@ -67,6 +73,7 @@ export async function createWinnerView(container,{winner,theme,signal}){
       const now=performance.now();
       if(reduced.matches||now-last>=1000/30){
         horse.sample(reduced.matches?0:(now-started)/1000,0,rider,false);
+        snowfall?.update((now-started)/1000,reduced.matches);
         renderer.render(scene,camera);container.dataset.ready='true';last=now;
       }
       if(!reduced.matches)frame=requestAnimationFrame(draw);

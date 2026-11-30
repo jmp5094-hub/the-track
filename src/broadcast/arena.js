@@ -187,7 +187,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     }
   }
 
-  if(theme==='christmas')decorateChristmasArena(T,scene,{minimum:COURSE_MIN,maximum:COURSE_MAX,gateGroup,finishGroup,gateX:doorX,finishX:TRACK_FINISH});
+  const christmas=theme==='christmas'?decorateChristmasArena(T,scene,{minimum:COURSE_MIN,maximum:COURSE_MAX,gateGroup,finishGroup,gateX:doorX,finishX:TRACK_FINISH}):null;
   const shadowMat = new T.MeshBasicMaterial({map:tex(shadowCanvas),transparent:true,opacity:.72,depthWrite:false});
   const boots = standard('#272523',{roughness:.65});
   const pants = standard('#e6decd',{roughness:.92});
@@ -238,6 +238,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
   dust.frustumCulled = false;scene.add(dust);
   function pose(frame, live, reduced) {
     const elapsed = frame.time;
+    christmas?.update(elapsed,reduced);
     const standing=frame.goal-Math.max(...frame.active.map(id=>frame.exact[id]))<=3||frame.done;
     const atmosphereTick=reduced?(standing?1:0):Math.floor(elapsed*12);
     if(atmosphereTick!==lastAtmosphere){
@@ -270,10 +271,10 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     hurdleReady.forEach((pad,id)=>{pad.visible=Boolean(frame.waiting?.[id]);});
     if(weather!==frame.condition){
       weather=frame.condition;
-      scene.background.set(weather==='sunny'?'#252730':weather==='rain'?'#263a3e':'#616c67');
+      scene.background.set(weather==='sunny'?(christmas?'#344b58':'#252730'):weather==='rain'?'#263a3e':'#616c67');
       scene.fog.color.set(weather==='fog'?'#89938a':weather==='rain'?'#40575a':'#3a3839');
       scene.fog.density=weather==='fog'?.013:weather==='rain'?.006:.003;
-      ground.color.set(weather==='rain'?'#877365':'#e0b294');ground.roughness=weather==='rain'?.48:1;
+      ground.color.set(weather==='rain'?'#877365':christmas?'#c9b9a6':'#e0b294');ground.roughness=weather==='rain'?.48:1;
       puddles.visible=weather==='rain';
       warm.intensity=weather==='sunny'?2.35:1.2;sky.intensity=weather==='fog'?2.4:2.08;
     }

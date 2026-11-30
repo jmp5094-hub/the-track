@@ -5,6 +5,7 @@ import {buildPlayback} from './playback.mjs';
 import {OPENING_SECONDS} from '../../functions/race-timeline.mjs';
 import {INTRO_SECONDS} from './intro-plan.mjs';
 import {simulateV4,RACE_FORMATS,validConditions} from '../../functions/race-rules.mjs';
+import {raceTheme} from '../../functions/race-theme.mjs';
 import '../track-theme.css';
 import './exhibition.css';
 
@@ -14,8 +15,9 @@ export default function Exhibition(){
   const params=new URLSearchParams(location.search);
   const [setup,setSetup]=useState(()=>setups.find(s=>s.type===params.get('type')&&s.condition===(params.get('condition')||'sunny'))||setups[0]);
   const seed=Number(params.get('seed')||33);
+  const theme=raceTheme(params.get('theme'));
   const history=useMemo(()=>({...simulateV4(setup.type,setup.condition,Number.isFinite(seed)?seed:33),openingSeconds:OPENING_SECONDS}),[setup,seed]);
-  const race=useMemo(()=>({id:'exhibition-'+setup.id+'-'+seed,name:'The Brass Cup',...setup}),[setup,seed]);
+  const race=useMemo(()=>({id:'exhibition-'+setup.id+'-'+seed,name:'The Brass Cup',...setup,theme}),[setup,seed,theme]);
   const playback=useMemo(()=>buildPlayback(history,3500,12,3,{},setup.type,setup.condition),[history,setup]);
   const control=useRef({time:-INTRO_SECONDS,paused:true,speed:1,version:0});
   const [follow,setFollow]=useState(3),[paused,setPaused]=useState(true),[finished,setFinished]=useState(false),[speed,setSpeed]=useState(1);
@@ -36,7 +38,7 @@ export default function Exhibition(){
       <button type="button" onClick={()=>go(-INTRO_SECONDS,false)}>Restart</button>
       <button type="button" aria-label="Playback speed" onClick={()=>{const next=speed===1?2:1;control.current.speed=next;setSpeed(next);}}>{speed}×</button>
     </div>
-    {finished?<WinnerCircle winner={history.winner} name={names[history.winner]} raceName={race.name}/>:<Broadcast key={race.id} race={race} history={history} names={names} replay exhibition controlRef={control} followHorse={follow} onFollow={setFollow}
+    {finished?<WinnerCircle winner={history.winner} name={names[history.winner]} raceName={race.name} theme={theme}/>:<Broadcast key={race.id} race={race} history={history} names={names} replay exhibition controlRef={control} followHorse={follow} onFollow={setFollow}
       onFinish={finish} onReplayWinningRoll={()=>go(playback.winningRollAt-.05)}/>}
   </main>;
 }

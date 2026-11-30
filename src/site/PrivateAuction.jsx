@@ -3,10 +3,11 @@ import {privateRaceNow} from '../data/private-clock.mjs';
 import {horseLabel} from '../data/horse-label.mjs';
 import {SILKS} from '../broadcast/playback.mjs';
 import {bidAmount as amount,quickBids,personalAuctionStatus} from './auction-experience.mjs';
+import {HolidayTrim} from './RaceTheme';
 import './private-auction.css';
 
 export function AuctionField({race}){
-  return <section className="auction-field" aria-label="Meet the field"><header><p className="track-kicker">The field is set</p><h2>Who are you cheering for?</h2><p>Finish your race bets. The host starts when everyone is ready.</p></header><ol>{race.horses.map((name,id)=>{const owner=race.auction.owners[id];return <li key={id} style={{'--silk':SILKS[id]}}><b aria-hidden="true">{id+1}</b><div><h3>{horseLabel(id,name)}</h3><p>{owner?<>Racing for <strong>{owner.username}</strong></>:<strong>No owner · Still in the race</strong>}</p></div></li>;})}</ol><footer>Auction pool <strong>{amount(race.auction.pot)}</strong></footer></section>;
+  return <section className="auction-field" data-race-theme={race.theme} aria-label="Meet the field"><header><p className="track-kicker">The field is set</p><h2>Who are you cheering for?</h2><p>Finish your race bets. The host starts when everyone is ready.</p></header><ol>{race.horses.map((name,id)=>{const owner=race.auction.owners[id];return <li key={id} style={{'--silk':SILKS[id]}}><b aria-hidden="true">{id+1}</b><div><h3>{horseLabel(id,name)}</h3><p>{owner?<>Racing for <strong>{owner.username}</strong></>:<strong>No owner · Still in the race</strong>}</p></div></li>;})}</ol><footer>Auction pool <strong>{amount(race.auction.pot)}</strong></footer></section>;
 }
 export function PrivateAuction({race,onAction,displayOnly=false,connected=true}){
   const auction=race.auction,[now,setNow]=useState(privateRaceNow),[bid,setBid]=useState(''),[pending,setPending]=useState(false),busy=useRef(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null),[accepted,setAccepted]=useState('');
@@ -20,7 +21,8 @@ export function PrivateAuction({race,onAction,displayOnly=false,connected=true})
   useEffect(()=>{const sent=attempt.current;if(!connected||pending||!sent?.uncertain)return;const confirmed=auction.yourBid?.horseId===sent.horse&&auction.yourBid?.amount===sent.amount;if(confirmed){setError('');setAccepted('Bid accepted · '+amount(sent.amount));}else setError('Connection restored. Check the current bid before trying again.');sent.uncertain=false;},[connected,pending,auction.yourBid?.horseId,auction.yourBid?.amount,auction.yourBid?.at]);
   const action=async(type,payload)=>{if(busy.current||!connected)return;busy.current=true;const submittedLot=currentLot.current;attempt.current=payload?{...payload,uncertain:false}:null;setPending(true);setError('');setAccepted('');try{await onAction(type,payload);if(currentLot.current!==submittedLot)return;setBid('');if(type==='auctionBid'){setReceipt({horseId:payload.horse,amount:payload.amount});setAccepted('Bid accepted · '+amount(payload.amount));}}catch(e){if(attempt.current)attempt.current.uncertain=/unavailable|network|deadline|internal/i.test(e.code||'');setError(/unavailable|network|deadline|internal/i.test(e.code||'')?'Could not verify this bid. Reconnecting to check its status…':e.message);}finally{busy.current=false;setPending(false);}};
   const place=value=>action('auctionBid',{horse:id,amount:Number(value)});
-  return <section className="track-private-auction private-auction-show" aria-label="Private horse auction" data-auction-phase={auction.phase}>
+  return <section className="track-private-auction private-auction-show" data-race-theme={race.theme} aria-label="Private horse auction" data-auction-phase={auction.phase}>
+    <HolidayTrim theme={race.theme} scenery={false}/>
     <header className="private-auction-heading"><p className="track-kicker">Private horse auction</p><span className={connected?'auction-connected':'auction-reconnecting'} role="status">{connected?'● Live · One horse per player':'Reconnecting…'}</span></header>
     <div className="private-auction-main">
       {auction.phase==='waiting'?<div className="private-auction-waiting"><h3>Meet your next winner.</h3><p>Six horses. Each lot starts at 30 seconds.</p><p>Bids in the final 10 seconds add 3 seconds.</p>{race.isHost&&!displayOnly?<button className="track-primary" disabled={pending||!connected} onClick={()=>action('openAuction')}>Open auction</button>:<p>Waiting for the host to open the auction.</p>}</div>:
