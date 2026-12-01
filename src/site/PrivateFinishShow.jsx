@@ -57,7 +57,7 @@ function WinnersRoll({race,entries}){
       <ol className="winner-roll-list" ref={list}>
         {entries.map(entry=><li className={'winner-roll-player'+(entry.ownerPayout>0?' is-auction-winner':'')} key={entry.name}>
           <span className="winner-roll-mark" aria-hidden="true">{entry.ownerPayout>0?'♛':'★'}</span>
-          <div className="winner-roll-identity"><p>{entry.ownerPayout>0?'Winning auction owner':'Winning bettor'}</p><h3>{entry.name}</h3>{entry.ownerPayout>0&&entry.betPayout>0&&<small>Auction prize {amount(entry.ownerPayout)} · Betting winnings {amount(entry.betPayout)}</small>}</div>
+          <div className="winner-roll-identity"><p>{entry.ownerPayout>0?'Winning auction owner':'Winning bettor'}</p><h3>{entry.name}</h3>{entry.ownerPayout>0&&<small>Auction prize {amount(entry.ownerPayout)}{entry.betPayout>0?' · Betting winnings '+amount(entry.betPayout):''}</small>}</div>
           <div className="winner-roll-amount"><strong>{amount(entry.total)}</strong><span>{entry.ownerPayout>0&&entry.betPayout>0?'Total winnings':entry.ownerPayout>0?'Auction prize':'Winnings'}</span></div>
         </li>)}
       </ol>

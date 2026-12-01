@@ -10,6 +10,16 @@ const voice=JSON.parse(readFileSync(new URL('./voice.json',import.meta.url),'utf
 const playback=buildPlayback(fixture,3500,12,3,voice);
 const roll=(dice,positions,extra={})=>({dice,positions,phase:'main',...extra});
 
+test('out-and-back board ends at the turning cell; outbound races and roll-offs keep the crossing cell',()=>{
+  for(const version of [2,3,4])for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type)){
+    const history=engine.simulateRaceWithHistory(type,condition,17,version),p=buildPlayback(history,3500,12,3,{},type,condition);
+    for(const time of [0,...p.starts.map(n=>n+MOVE_END)]){
+      const frame=p.sample(time);assert.equal(frame.boardEndX,frame.roundTrip?72:78);
+      if(frame.roundTrip)assert.ok(Math.max(...frame.world)<=frame.boardEndX-3,'turn takes place inside the last cell');
+    }
+  }
+});
+
 test('host overview keeps every active runner in frame for all formats, conditions and screen shapes',()=>{
   for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type)){
     const history=engine.simulateRaceWithHistory(type,condition,17,4),p=buildPlayback(history,3500,12,3,{},type,condition);

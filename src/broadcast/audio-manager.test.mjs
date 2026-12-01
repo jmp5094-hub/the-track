@@ -135,3 +135,24 @@ test('context-owned effect cleanup is released after a restart; site cleanup sta
   m.registerStop(()=>effects++,m.getContext());m.registerStop(()=>site++);m.restart();await tick();m.setEnabled(false);
   assert.equal(effects,1);assert.equal(site,2);
 });
+
+test('first tap after leaving the app replaces a silent route even if the old context reports running',async()=>{
+  const {manager:m,contexts,visibility}=setup();m.setEnabled(true);await tick();m.setMusicLevel(.2);
+  const old=m.getContext();m.playVoice({duration:4});const oldCall=old.sources.at(-1);
+  visibility(false);assert.equal(oldCall.stopped,true);assert.equal(old.state,'running');
+  visibility(true);await tick();assert.equal(contexts.length,1,'foreground event alone is not a user gesture');
+  m.recover();assert.equal(old.state,'closed');assert.equal(contexts[1].resumeCalls,1,'Next Race tap unlocks immediately');
+  await tick();assert.equal(m.getSnapshot().status,'on');assert.equal(m.getSnapshot().musicLevel,.2);
+  assert.ok(m.playVoice({duration:4}));assert.equal(contexts[1].sources.at(-1).connections[0],m.output('voice'));
+  m.recover();assert.equal(contexts.length,2,'subsequent taps do not replace a healthy route');
+});
+test('pagehide without visibilitychange still recovers on the next visible tap; muted returns stay muted',async()=>{
+  const {manager:m,contexts}=setup();m.setEnabled(true);await tick();const old=m.getContext();
+  m.background();assert.equal(m.getSnapshot().status,'background');m.recover();await tick();
+  assert.equal(old.state,'closed');assert.equal(m.getSnapshot().status,'on');
+  m.setEnabled(false);m.background();m.recover();m.restart();assert.equal(contexts.length,2);assert.equal(m.getSnapshot().status,'off');
+});
+test('a fresh context reporting running is still resumed and primed in the start gesture',async()=>{
+  const c=new Context();c.state='running';const {manager:m}=setup({create:()=>c});m.setEnabled(true);
+  assert.equal(c.resumeCalls,1);assert.ok(c.sources.some(source=>source.startArgs));await tick();assert.equal(m.getSnapshot().status,'on');
+});

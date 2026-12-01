@@ -5,6 +5,7 @@ import {raceTheme} from '../functions/race-theme.mjs';
 import {HolidayTrim} from './site/RaceTheme';
 import RaceNight,{RaceNightLauncher,RaceSetup,ContinuePrivateRace,raceNightUrl} from './site/RaceNight';
 import {PrivateBetting,PrivateCelebration} from './site/PrivateBetting';
+import {PrivateHostResults} from './site/PrivateHostResults';
 import {PrivateHostOdds} from './site/PrivateHostOdds';
 import {PrivateStage,PrivateGate,PrivateDialog} from './site/PrivateStage';
 import {raceTimeline,openingSeconds} from '../functions/race-timeline.mjs';
@@ -2097,6 +2098,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,ini
       <PrivateHostOdds key={race.code} race={race}/>
 
       {/* My bets */}
+      {isHost&&race.finished&&<PrivateHostResults race={race}/>}
       {race.finished&&<PrivatePrizeTickets race={race} user={user} onUpdate={onUpdate}/>}
       {race.finished&&<><button className="track-primary" onClick={()=>onLaunch(race)}>View private race result</button><ContinuePrivateRace race={race} api={raceStore} makeHorses={pickHorseNames} qa={isolatedQA}/></>}
       {!race.started&&<>
@@ -4329,7 +4331,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
   const totalPool= pr.oddsView?.totalPool||0;
   const myResult = results[pr.viewerName||user?.username]||{};
   if(pr.isHost&&replaying)return <RaceReplayScreen race={race} clip="finish" onClose={()=>setReplaying(false)}/>;
-  if(pr.isHost)return <PrivateStage host theme={pr.theme}><PrivateCelebration race={{...pr,winner}} display/><footer className="cast-host-bar"><button onClick={()=>setReplaying(true)}>Watch the winning roll</button><button onClick={()=>setHostTickets(true)}>Private tickets</button><ContinuePrivateRace race={pr} api={raceStore} makeHorses={pickHorseNames} qa={isolatedQA}/><button className="cast-start" onClick={onLobby}>{backLabel}</button></footer>{hostTickets&&<PrivateDialog title="Private prize tickets" onClose={()=>setHostTickets(false)}><PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/></PrivateDialog>}</PrivateStage>;
+  if(pr.isHost)return <PrivateStage host theme={pr.theme}><PrivateCelebration race={{...pr,winner}} display/><footer className="cast-host-bar"><button onClick={()=>setReplaying(true)}>Watch the winning roll</button><button onClick={()=>setHostTickets(true)}>Manage</button><ContinuePrivateRace race={pr} api={raceStore} makeHorses={pickHorseNames} qa={isolatedQA}/><button className="cast-start" onClick={onLobby}>{backLabel}</button></footer>{hostTickets&&<PrivateDialog title="Bets, results & prize tickets" onClose={()=>setHostTickets(false)}><PrivateHostResults race={pr}/><PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/></PrivateDialog>}</PrivateStage>;
 
 
   return (

@@ -6,8 +6,12 @@ export const raceAudio=createAudioManager({storage,
   loadBuffer:loadAnnouncer,visible:()=>document.visibilityState!=='hidden',
   setSession:()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch{}}});
 // Saved 'on' is intent, not proof of an unlocked iPhone audio session.
-const gesture=()=>{if(raceAudio.getSnapshot().enabled)raceAudio.resume();};
-window.addEventListener('click',gesture,{passive:true});window.addEventListener('keydown',gesture);
+const gesture=event=>{if(!event.target?.closest?.('.track-sound-toggle'))raceAudio.recover();};
+// Capture the actual tap before React transitions or native confirmation dialogs.
+window.addEventListener('click',gesture,{passive:true,capture:true});window.addEventListener('keydown',gesture,{capture:true});
 document.addEventListener('visibilitychange',raceAudio.visibilityChanged);
 window.addEventListener('pageshow',raceAudio.visibilityChanged);
+window.addEventListener('pagehide',raceAudio.background);
+document.addEventListener('freeze',raceAudio.background);
+document.addEventListener('resume',raceAudio.visibilityChanged);
 window.addEventListener('storage',event=>{if(event.key==='track-audio-v2'||event.key===null)raceAudio.reloadPreferences();});

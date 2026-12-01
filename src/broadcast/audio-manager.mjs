@@ -10,7 +10,7 @@ export function createAudioManager({storage,createContext,loadBuffer,visible=()=
   let prefs={enabled:Boolean(saved?.enabled??(oldSound!==null?oldSound==='1':read('track-demo-sound')==='true')),
     mix:MIXES.includes(saved?.mix)?saved.mix:(read('track-race-mix')==='caller'?'caller':read('tt_music')==='0'||read('track-race-mix')==='trackside'?'trackside':'stadium'),
     musicLevel:Number.isFinite(saved?.musicLevel)?clamp(saved.musicLevel,0,1):.45};
-  let ctx,graph,snapshot,generation=0,voiceStatus='idle',voicePromise,error=false,lobbyWanted=false,lobbySource,lobbyLoading=false,hidden=!visible();
+  let ctx,graph,snapshot,generation=0,voiceStatus='idle',voicePromise,error=false,lobbyWanted=false,lobbySource,lobbyLoading=false,hidden=!visible(),recoverOnGesture=false;
   const listeners=new Set(),stoppers=new Map(),voices=new Set(),buffers=new Map();
   const status=()=>!prefs.enabled?'off':hidden?'background':error?'unavailable':!ctx||ctx.state==='suspended'?'locked':ctx.state!=='running'?'interrupted':voiceStatus==='error'?'error':voiceStatus!=='ready'?'loading':'on';
   function emit(){
@@ -73,12 +73,13 @@ export function createAudioManager({storage,createContext,loadBuffer,visible=()=
     }
     return voicePromise;
   }
-  function resume(){
+  function resume(primeOutput=false){
     if(!prefs.enabled||hidden)return;
     const c=context();if(!c)return;
     try{setSession();}catch{}
-    if(c.state==='running'){prepare();mix();emit();syncLobby();return;}
+    if(c.state==='running'&&!primeOutput){prepare();mix();emit();syncLobby();return;}
     // This call happens synchronously inside the tap, before fetching/decoding.
+    // Even a newly created context can report running before its output is unlocked.
     try{const resumed=c.resume();Promise.resolve(resumed).then(()=>{if(ctx!==c)return;mix();emit();syncLobby();},()=>{if(ctx!==c)return;mix();emit();});}catch{emit();}
     // A silent buffer primes Web Audio on older iOS releases, never a media element.
     try{const prime=c.createBufferSource();prime.buffer=c.createBuffer(1,1,c.sampleRate);prime.connect(graph.master);prime.onended=()=>prime.disconnect();prime.start();}catch{}
@@ -86,8 +87,11 @@ export function createAudioManager({storage,createContext,loadBuffer,visible=()=
   }
   // Call inside the host's Start tap (or an explicit unmute), before awaiting
   // network work. A browser may report "running" after losing its audio route.
-  function restart(){if(!prefs.enabled||hidden)return;if(ctx)releaseContext();resume();}
-  function setEnabled(enabled){const wasEnabled=prefs.enabled;prefs={...prefs,enabled:Boolean(enabled)};persist();mix();emit();if(!enabled)silence();if(enabled){if(wasEnabled)resume();else restart();}}
+  function restart(){hidden=!visible();if(!prefs.enabled||hidden)return;recoverOnGesture=false;if(ctx)releaseContext();resume(true);}
+  // A foreground event alone cannot unlock iOS. Replace the old route on the
+  // first real tap after backgrounding, even if its context still says running.
+  function recover(){hidden=!visible();if(!prefs.enabled||hidden)return;if(recoverOnGesture)restart();else resume();}
+  function setEnabled(enabled){const wasEnabled=prefs.enabled;prefs={...prefs,enabled:Boolean(enabled)};persist();mix();emit();if(!enabled)silence();if(enabled){if(wasEnabled)recover();else restart();}}
   function setMix(value){if(!MIXES.includes(value))return;prefs={...prefs,mix:value};persist();mix();emit();syncLobby();}
   function setMusicLevel(value){prefs={...prefs,musicLevel:clamp(Number(value)||0,0,1)};persist();mix();emit();}
   function playVoice(buffer,{offset=0,duration=buffer.duration-offset,speed=1,onEnded,interrupt=true}={}){
@@ -110,7 +114,8 @@ export function createAudioManager({storage,createContext,loadBuffer,visible=()=
       source.connect(gain).connect(graph.music);source.onended=()=>gain.disconnect();lobbySource=source;source.start();
     }).catch(()=>{}).finally(()=>{if(ctx===owner)lobbyLoading=false;});
   }
-  function visibilityChanged(){hidden=!visible();mix();emit();if(hidden)silence();if(!hidden&&prefs.enabled)resume();}
+  function background(){hidden=true;recoverOnGesture=true;mix();emit();silence();}
+  function visibilityChanged(){if(!visible()){background();return;}hidden=false;mix();emit();if(prefs.enabled)resume();}
   function reloadPreferences(){let next;try{next=JSON.parse(read(KEY));}catch{}if(!next)return;
     prefs={enabled:Boolean(next.enabled),mix:MIXES.includes(next.mix)?next.mix:'trackside',musicLevel:clamp(Number(next.musicLevel)||0,0,1)};
     mix();emit();if(!prefs.enabled)silence();syncLobby();
@@ -118,7 +123,7 @@ export function createAudioManager({storage,createContext,loadBuffer,visible=()=
   emit();
   return {getSnapshot:()=>snapshot,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},getContext:context,
     output(channel='effects'){context();return graph?.[channel];},registerStop(fn,owner){stoppers.set(fn,owner);return()=>stoppers.delete(fn);},
-    setEnabled,setMix,setMusicLevel,resume,restart,prepare,load,playVoice,visibilityChanged,reloadPreferences,
+    setEnabled,setMix,setMusicLevel,resume,restart,recover,prepare,load,playVoice,background,visibilityChanged,reloadPreferences,
     setLobby(wanted){lobbyWanted=wanted;if(wanted&&prefs.enabled)prepare();syncLobby();},
     toggle(){if(!prefs.enabled||['locked','interrupted','error','unavailable'].includes(status()))setEnabled(true);else setEnabled(false);}};
 }

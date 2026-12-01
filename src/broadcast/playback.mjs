@@ -109,6 +109,7 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
       roll:revealed?source:null,lastRoll,lastIndex,previous,exact,progress,world,surge,moving,matched,waiting,
       active,leaders,goal,tiebreak,tiePending,tieActive:roundActive,tieRound:source?.tieRound||0,rollOffIn:tiePending?Math.max(0,Math.ceil(starts[index+1]-time)):0,shot,leadChange,settled,tieSpaces,reaction:settled?stories[index]?.reaction:null,
       type,condition,roundTrip:homeFinish,directions,jumps,jumping:jumping.map(yes=>revealed&&yes),hurdleX:worldAt(HURDLE_SPACE,goal),physical,historicalResult,formatLabel:RACE_FORMATS[type],finishX:homeFinish?homeSpace*SPACE:TRACK_FINISH,startX:homeFinish?-SPACE/2:worldAt(0,goal),
+      boardEndX:homeFinish?raceSpaces*SPACE:TRACK_FINISH+SPACE,
       done,winner:done?winner:null,leaderX:Math.max(...active.map(id=>world[id])),
       opening,launchAt,firstRollAt:starts[0],launched:time>=launchAt,cue};
   }

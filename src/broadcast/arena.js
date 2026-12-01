@@ -45,13 +45,13 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
   const floor = standard('#514139',{roughness:.94});
   // The board never drifts: one line per logical space, six fixed lanes.
   const chalk=standard('#e4d9bd',{transparent:true,opacity:.55,roughness:1});
-  for(let i=0;i<=6;i++)block(scene,chalk,39,.025,(i-3)*1.56,78,.025,.035);
+  const laneLines=Array.from({length:7},(_,i)=>block(scene,chalk,39,.025,(i-3)*1.56,78,.025,.035));
   const homeCells=new T.Group();scene.add(homeCells);
   for(let i=0;i<=6;i++)block(homeCells,chalk,-6,.025,(i-3)*1.56,12,.025,.035);
   for(const x of [-12,-6])block(homeCells,chalk,x,.03,0,.12,.026,9.4);
-  const farMarkers=[],mainLabels=[];
+  const farMarkers=[],mainLabels=[],spaceLines=[];
   for(let step=0;step<=13;step++){
-    block(scene,chalk,step*SPACE,.03,0,step>=9?.12:.07,.026,9.4);
+    spaceLines.push(block(scene,chalk,step*SPACE,.03,0,step>=9?.12:.07,.026,9.4));
     if(step>0&&step<13){
       const label=shape(scene,geo.plane,simple('#ffffff',{map:paint(String(step),'#3a352a','#f5e7c8',96,96),transparent:false}),step*SPACE-SPACE/2,.05,5.65,1.15,1.15,1);
       label.rotation.x=-Math.PI/2;
@@ -263,6 +263,10 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     gateGroup.visible=!frame.roundTrip||frame.shot!=='wire';
     homeCells.visible=Boolean(frame.roundTrip);
     turnSign.visible=Boolean(frame.roundTrip);
+    // Returning horses turn in cell 12. Cell 13 belongs only to the outbound finish.
+    const boardEnd=frame.boardEndX;
+    laneLines.forEach(line=>{line.position.x=boardEnd/2;line.scale.x=boardEnd;});
+    spaceLines.forEach(line=>{line.visible=line.position.x<=boardEnd;});
     farMarkers.forEach(marker=>{marker.visible=!frame.roundTrip;});
     mainLabels.forEach(label=>{label.visible=!frame.tiebreak;});
     rolloffLabels.forEach((label,step)=>{label.visible=frame.tiebreak&&step<=frame.goal;label.position.x=frame.startX+step*SPACE;});
