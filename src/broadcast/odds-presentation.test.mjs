@@ -18,9 +18,11 @@ test('amount clips preserve cents, zero and larger pots for auction and pot call
 });
 
 test('spoken odds match the rounded profit odds displayed on screen',()=>{
-  assert.deepEqual(oddsClips(4),['n3','to','n1']);
-  assert.deepEqual(oddsClips(3.33),['n5','to','n2']);
-  assert.deepEqual(oddsClips(1.5),['n1','to','n2']);
+  assert.deepEqual(oddsClips(4),['ratio3_1']);
+  assert.deepEqual(oddsClips(3.33),['ratio5_2']);
+  assert.deepEqual(oddsClips(1.5),['n1','toTwo']);
+  assert.deepEqual(oddsClips(7),['n6','toOne']);
+  assert.deepEqual(oddsClips(1.25),['n1','to','n4']);
   assert.deepEqual(oddsClips(2),['evenMoney']);
   assert.deepEqual(oddsClips(1),['stakeReturned']);
   assert.deepEqual(oddsClips(null),['unbacked']);
@@ -29,6 +31,14 @@ test('spoken odds match the rounded profit odds displayed on screen',()=>{
     const cue=plan.find(c=>c.horseId===row.id);
     assert.ok(cue.text.endsWith(formatOdds(row.odds,'Unbacked')));
     assert.ok(cue.parts.every(key=>!key.startsWith('times')));
+  }
+});
+test('odds pronunciation uses complete price recordings and intact endings at every prepared tempo',()=>{
+  for(const suffix of ['', '@1.25', '@1.5', '@1.75', '@2', '@2.25', '@2.5']){
+    for(const [key,text] of [['ratio3_1','three to one'],['ratio5_2','five to two'],['toOne','to one'],['toTwo','to two'],['to','to']]){
+      const clip=clips[key+suffix];assert.equal(clip.text,text);assert.ok(clip.duration>0);
+      assert.ok(clip.offset>157,'Use repaired audio, never the old five/to splice');
+    }
   }
 });
 test('auction total includes both pools while return odds remain the betting-pool odds',()=>{

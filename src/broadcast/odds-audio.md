@@ -1,6 +1,6 @@
 # Private odds narration
 
-`voice-odds.json` indexes `public/broadcast/audio/odds-fractional-v1.mp3` in seconds.
+`voice-odds.json` indexes `public/broadcast/audio/odds-fractional-v2.mp3` in seconds.
 The loader maps the logical `odds-calls` key to this versioned asset to avoid
 mixing a cached old reel with new clip offsets. The original reel remains for
 already-open older clients.
@@ -10,6 +10,17 @@ generation: `LhjdOPMgDDgOPuYshoJT`, November 29, 2026. Fractional vocabulary
 (`to`, `evenMoney`, `stakeReturned`) was appended December 1, 2026 using the
 same voice/model, source generation `3t2myMrxaT4cIphwzvRV`. Existing number and
 horse clips retain their offsets and samples, including auction amount calls.
+
+December 1 pronunciation repair: the former `to` source slice (3.21–3.42s)
+included the trailing sound of "five" and ended during "to". Independent
+transcription of the actual recording placed that word at 3.40–3.50s. The
+replacement spans 3.366–3.516s, with boundaries checked against the waveform.
+The same source also supplies intact "three to one" and "five to two" phrases,
+plus "to one" and "to two" endings for other prices. All prepared tempos use
+these corrected cuts, with short edge fades. Countdown narration and in-race
+odds comments share this vocabulary. Displayed hyphens are never voice input.
+The v1 asset remains for already-open clients; refreshed clients use v2. No new
+voice generation was needed, and existing amount/auction clips remain intact.
 
 The source was normalized to -17 LUFS / -2 dBTP, split at verified phrase
 pauses, and prepared with FFmpeg's pitch-preserving `atempo` filter. The base

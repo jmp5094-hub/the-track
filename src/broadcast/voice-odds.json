@@ -1576,8 +1576,8 @@
   },
   "to": {
     "text": "to",
-    "offset": 146.7057142857143,
-    "duration": 0.18888888888888888
+    "offset": 157.56573696145125,
+    "duration": 0.13816326530612244
   },
   "evenMoney": {
     "text": "Even money",
@@ -1591,8 +1591,8 @@
   },
   "to@1.25": {
     "text": "to",
-    "offset": 149.0760090702948,
-    "duration": 0.16253968253968254
+    "offset": 160.98696145124717,
+    "duration": 0.11378684807256235
   },
   "evenMoney@1.25": {
     "text": "Even money",
@@ -1606,8 +1606,8 @@
   },
   "to@1.5": {
     "text": "to",
-    "offset": 151.03807256235828,
-    "duration": 0.13596371882086167
+    "offset": 163.83532879818594,
+    "duration": 0.10564625850340136
   },
   "evenMoney@1.5": {
     "text": "Even money",
@@ -1621,8 +1621,8 @@
   },
   "to@1.75": {
     "text": "to",
-    "offset": 152.6979365079365,
-    "duration": 0.11462585034013606
+    "offset": 166.25784580498868,
+    "duration": 0.0883219954648526
   },
   "evenMoney@1.75": {
     "text": "Even money",
@@ -1636,8 +1636,8 @@
   },
   "to@2": {
     "text": "to",
-    "offset": 154.1248752834467,
-    "duration": 0.09435374149659864
+    "offset": 168.36079365079365,
+    "duration": 0.061541950113378686
   },
   "evenMoney@2": {
     "text": "Even money",
@@ -1651,8 +1651,8 @@
   },
   "to@2.25": {
     "text": "to",
-    "offset": 155.38027210884354,
-    "duration": 0.08709750566893425
+    "offset": 170.22650793650794,
+    "duration": 0.046439909297052155
   },
   "evenMoney@2.25": {
     "text": "Even money",
@@ -1666,8 +1666,8 @@
   },
   "to@2.5": {
     "text": "to",
-    "offset": 156.51514739229026,
-    "duration": 0.07653061224489796
+    "offset": 171.89979591836735,
+    "duration": 0.06179138321995465
   },
   "evenMoney@2.5": {
     "text": "Even money",
@@ -1678,5 +1678,145 @@
     "text": "Stake returned",
     "offset": 156.99031746031747,
     "duration": 0.5154195011337869
+  },
+  "toOne": {
+    "text": "to one",
+    "offset": 157.76390022675736,
+    "duration": 0.5192517006802722
+  },
+  "toTwo": {
+    "text": "to two",
+    "offset": 158.34315192743765,
+    "duration": 0.5962358276643991
+  },
+  "ratio3_1": {
+    "text": "three to one",
+    "offset": 158.99938775510205,
+    "duration": 0.7952154195011338
+  },
+  "ratio5_2": {
+    "text": "five to two",
+    "offset": 159.85460317460317,
+    "duration": 1.072358276643991
+  },
+  "toOne@1.25": {
+    "text": "to one",
+    "offset": 161.16074829931972,
+    "duration": 0.4257142857142857
+  },
+  "toTwo@1.25": {
+    "text": "to two",
+    "offset": 161.64646258503402,
+    "duration": 0.49412698412698414
+  },
+  "ratio3_1@1.25": {
+    "text": "three to one",
+    "offset": 162.200589569161,
+    "duration": 0.6450340136054422
+  },
+  "ratio5_2@1.25": {
+    "text": "five to two",
+    "offset": 162.90562358276645,
+    "duration": 0.8697052154195012
+  },
+  "toOne@1.5": {
+    "text": "to one",
+    "offset": 164.00097505668936,
+    "duration": 0.352312925170068
+  },
+  "toTwo@1.5": {
+    "text": "to two",
+    "offset": 164.4132879818594,
+    "duration": 0.40448979591836737
+  },
+  "ratio3_1@1.5": {
+    "text": "three to one",
+    "offset": 164.87777777777777,
+    "duration": 0.5350340136054422
+  },
+  "ratio5_2@1.5": {
+    "text": "five to two",
+    "offset": 165.4728117913832,
+    "duration": 0.7250340136054422
+  },
+  "toOne@1.75": {
+    "text": "to one",
+    "offset": 166.40616780045352,
+    "duration": 0.3050113378684807
+  },
+  "toTwo@1.75": {
+    "text": "to two",
+    "offset": 166.771179138322,
+    "duration": 0.3468480725623583
+  },
+  "ratio3_1@1.75": {
+    "text": "three to one",
+    "offset": 167.17802721088435,
+    "duration": 0.4503854875283447
+  },
+  "ratio5_2@1.75": {
+    "text": "five to two",
+    "offset": 167.6884126984127,
+    "duration": 0.6123809523809524
+  },
+  "toOne@2": {
+    "text": "to one",
+    "offset": 168.48233560090702,
+    "duration": 0.2680498866213152
+  },
+  "toTwo@2": {
+    "text": "to two",
+    "offset": 168.81038548752835,
+    "duration": 0.2970975056689342
+  },
+  "ratio3_1@2": {
+    "text": "three to one",
+    "offset": 169.16748299319727,
+    "duration": 0.4026530612244898
+  },
+  "ratio5_2@2": {
+    "text": "five to two",
+    "offset": 169.63013605442177,
+    "duration": 0.5363718820861678
+  },
+  "toOne@2.25": {
+    "text": "to one",
+    "offset": 170.332947845805,
+    "duration": 0.22226757369614514
+  },
+  "toTwo@2.25": {
+    "text": "to two",
+    "offset": 170.61521541950114,
+    "duration": 0.2762131519274376
+  },
+  "ratio3_1@2.25": {
+    "text": "three to one",
+    "offset": 170.95142857142858,
+    "duration": 0.3566666666666667
+  },
+  "ratio5_2@2.25": {
+    "text": "five to two",
+    "offset": 171.36809523809524,
+    "duration": 0.4717006802721088
+  },
+  "toOne@2.5": {
+    "text": "to one",
+    "offset": 172.0215873015873,
+    "duration": 0.20784580498866212
+  },
+  "toTwo@2.5": {
+    "text": "to two",
+    "offset": 172.28943310657596,
+    "duration": 0.24718820861678004
+  },
+  "ratio3_1@2.5": {
+    "text": "three to one",
+    "offset": 172.59662131519275,
+    "duration": 0.3088888888888889
+  },
+  "ratio5_2@2.5": {
+    "text": "five to two",
+    "offset": 172.96551020408162,
+    "duration": 0.4179591836734694
   }
 }

@@ -1,4 +1,4 @@
-import {formatOdds} from '../data/odds-format.mjs';
+import {spokenOdds} from '../data/odds-format.mjs';
 import {oddsClips} from './odds-presentation.mjs';
 
 export function withOddsVocabulary(voice,odds){
@@ -11,7 +11,7 @@ export function pricedLead(id,multiplier,voice){
   const parts=[prefix,...keys.map(key=>voice['odds_'+key])];
   if(parts.some(p=>!p))return null;
   const gap=.012;
-  return {text:`Number ${id+1}, at ${formatOdds(multiplier)}!`,parts,gap,offset:0,duration:parts.reduce((n,p)=>n+p.duration,0)+gap*(parts.length-1)};
+  return {text:`Number ${id+1}, at ${spokenOdds(multiplier)}!`,parts,gap,offset:0,duration:parts.reduce((n,p)=>n+p.duration,0)+gap*(parts.length-1)};
 }
 
 // Assemble once per race/context into one source. No mid-sentence scheduling,

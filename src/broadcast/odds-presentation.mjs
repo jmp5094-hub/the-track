@@ -24,6 +24,12 @@ export function oddsClips(multiplier){
   if(!odds)return ['unbacked'];
   if(odds.numerator===0)return ['stakeReturned'];
   if(odds.numerator===odds.denominator)return ['evenMoney'];
+  // Preserve the natural connection across "to". Common prices are complete
+  // recordings; other whole/half prices share an intact "to one/two" ending.
+  if(odds.numerator===3&&odds.denominator===1)return ['ratio3_1'];
+  if(odds.numerator===5&&odds.denominator===2)return ['ratio5_2'];
+  if(odds.denominator===1)return [...numberClips(odds.numerator),'toOne'];
+  if(odds.denominator===2)return [...numberClips(odds.numerator),'toTwo'];
   return [...numberClips(odds.numerator),'to',...numberClips(odds.denominator)];
 }
 export function oddsCallPlan(presentation,clips){
