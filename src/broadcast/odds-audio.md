@@ -1,9 +1,15 @@
 # Private odds narration
 
-`voice-odds.json` indexes `public/broadcast/audio/odds-calls.mp3` in seconds.
+`voice-odds.json` indexes `public/broadcast/audio/odds-fractional-v1.mp3` in seconds.
+The loader maps the logical `odds-calls` key to this versioned asset to avoid
+mixing a cached old reel with new clip offsets. The original reel remains for
+already-open older clients.
 The 45 source phrases were generated with ElevenLabs `eleven_v3`, using the
 existing David Wolfe Radio Announcer voice (`mR1dRpBxfiThJHgub8nr`). Source
-generation: `LhjdOPMgDDgOPuYshoJT`, November 29, 2026.
+generation: `LhjdOPMgDDgOPuYshoJT`, November 29, 2026. Fractional vocabulary
+(`to`, `evenMoney`, `stakeReturned`) was appended December 1, 2026 using the
+same voice/model, source generation `3t2myMrxaT4cIphwzvRV`. Existing number and
+horse clips retain their offsets and samples, including auction amount calls.
 
 The source was normalized to -17 LUFS / -2 dBTP, split at verified phrase
 pauses, and prepared with FFmpeg's pitch-preserving `atempo` filter. The base
@@ -14,11 +20,19 @@ supported amounts, using the site's single voice bus and mute/ducking controls.
 
 Host waiting rooms preload the reel, including auctions and one-off private
 races. PrivateGate retries loading when needed. At countdown time,
-it assembles only public aggregate numbers locally: horse numbers, exact return
-multipliers, and total pot. No ticket details, player identities, API keys, or
+it assembles only public aggregate numbers locally: horse numbers, rounded
+fractional profit odds, and the exact total pot. No ticket details, player identities, API keys, or
 runtime speech requests are involved. Auction and betting pools stay separate
 for settlement; the presentation shows their breakdown beneath the combined
 total. Unbacked runners sort after backed runners and are announced as unbacked.
+
+`src/data/odds-format.mjs` subtracts the stake from the original total-return
+multiplier for presentation only: 4 becomes 3-1, and 3.5 becomes 5-2. It selects
+the nearest listed short price through 2-1, half-point steps through 5-1, and
+whole points above 5-1. Tiny positive odds use a reciprocal price. 1-1 is read
+as "even money"; 0-1 (no profit) as "stake returned". The screen and speech
+share this conversion. Original multipliers, pool ordering, stake amounts,
+auction prizes, bank balances, and settlement calculations are unchanged.
 
 The shared server clock starts the narration at 19.2 seconds remaining and
 finishes it with 0.6 seconds to spare. Late joins or an audio toggle do not replay

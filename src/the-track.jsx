@@ -1,4 +1,5 @@
 import {PrivateReadyBoard,confirmPrivateStart} from './site/PrivateReadyBoard';
+import {formatOdds,spokenOdds,ODDS_NOTE} from './data/odds-format.mjs';
 import {horseLabel} from './data/horse-label.mjs';
 import {PrivateAuction} from './site/PrivateAuction';
 import {raceTheme} from '../functions/race-theme.mjs';
@@ -691,18 +692,18 @@ const COMMENTARY = {
     `I cannot separate them — ${a} and ${b} hit the line as one!`,
   ]),
   winner: (name, odds) => pick([
-    `${name} wins it! Paying ${odds} to one — a fantastic performance!`,
-    `And the winner is ${name}! ${odds} to one — what a race that was!`,
-    `${name} takes The Track! Paying ${odds} to one — congratulations!`,
-    `${name} crosses first at ${odds} to one — the bettors who backed that horse are celebrating!`,
-    `It is all over — ${name} wins! ${odds} to one pays out — superb!`,
+    `${name} wins it! Paying ${spokenOdds(odds)} — a fantastic performance!`,
+    `And the winner is ${name}! ${spokenOdds(odds)} — what a race that was!`,
+    `${name} takes The Track! Paying ${spokenOdds(odds)} — congratulations!`,
+    `${name} crosses first at ${spokenOdds(odds)} — the bettors who backed that horse are celebrating!`,
+    `It is all over — ${name} wins! ${spokenOdds(odds)} pays out — superb!`,
   ]),
   upset: (name, odds) => pick([
-    `Unbelievable — ${name} at ${odds} to one wins this race! What an upset!`,
-    `The longshot lands! ${name} at ${odds} to one — nobody saw that coming!`,
-    `${name} with a massive upset at ${odds} to one — extraordinary scenes!`,
-    `The form book is torn up — ${name} at ${odds} to one takes it all!`,
-    `A shock result — ${name} at ${odds} to one! The crowd cannot believe it!`,
+    `Unbelievable — ${name} at ${spokenOdds(odds)} wins this race! What an upset!`,
+    `The longshot lands! ${name} at ${spokenOdds(odds)} — nobody saw that coming!`,
+    `${name} with a massive upset at ${spokenOdds(odds)} — extraordinary scenes!`,
+    `The form book is torn up — ${name} at ${spokenOdds(odds)} takes it all!`,
+    `A shock result — ${name} at ${spokenOdds(odds)}! The crowd cannot believe it!`,
   ]),
   weather: (condition, name) => condition==="fog" ? pick([
     `${name} loses footing in the fog — slides back!`,
@@ -2651,7 +2652,7 @@ function MyBetsPanel({ username, uid, schedule, auctionSchedule, now, onClose, o
                     <div key={bi} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 8px",background:"rgba(255,255,255,0.02)",borderRadius:6,border:`1px solid ${h.color}22`}}>
                       <span style={{color:h.color,fontSize:11,fontWeight:700,flex:1}}>{horseLabel(b.horseId,b.horseName||h.name)}</span>
                       <span style={{color:"#c4cbb7",fontSize:11}}>Bet ${fmt2(b.amount)}</span>
-                      {b.odds&&<span style={{color:"#c4cbb7",fontSize:10}}>{b.odds}x</span>}
+                      {b.odds&&<span style={{color:"#c4cbb7",fontSize:10}}>{formatOdds(b.odds)}</span>}
                       {b.won
                         ? <span style={{color:"#97bd88",fontSize:11,fontWeight:700}}>✓ +${fmt2(b.payout)}</span>
                         : <span style={{color:"#d48d80",fontSize:11}}>✗</span>
@@ -3100,7 +3101,7 @@ function RaceDetailScreen({ race, user, now, onBack, onConfirmBets, confirmedBet
                       <div style={{color:"var(--track-muted)",fontSize:11,marginTop:1}}>{i===0?"FAVOURITE":i===HORSES.length-1?"LONG SHOT":""}</div>
                     </div>
                     <div style={{textAlign:"right"}}>
-                      <div style={{fontFamily:"var(--track-label)",color:odds?"#e4c48b":"#c4cbb7",fontSize:18,fontWeight:900,textShadow:"none"}}>{odds?`${odds.toFixed(2)}x`:"—"}</div>
+                      <div style={{fontFamily:"var(--track-label)",color:odds?"#e4c48b":"#c4cbb7",fontSize:18,fontWeight:900,textShadow:"none"}}>{formatOdds(odds)}</div>
                       {myBet>0&&<div style={{color:"#e5b678",fontSize:11,marginTop:1}}>your bet: ${fmt2(parseFloat(myBet))}</div>}
                     </div>
                   </div>
@@ -3125,7 +3126,7 @@ function RaceDetailScreen({ race, user, now, onBack, onConfirmBets, confirmedBet
                   <div style={{flex:1}}>
                     <div style={{color:h.color,fontWeight:700,fontSize:12}}>{rank} {horseName(race,h.id)}</div>
                   </div>
-                  <div style={{fontFamily:"var(--track-label)",color:odds?"#e4c48b":"#c4cbb7",fontSize:15,fontWeight:900}}>{odds?`${odds.toFixed(2)}x`:"—"}</div>
+                  <div style={{fontFamily:"var(--track-label)",color:odds?"#e4c48b":"#c4cbb7",fontSize:15,fontWeight:900}}>{formatOdds(odds)}</div>
                   {myBet>0&&<div style={{color:"#e5b678",fontSize:10}}>💰${fmt2(parseFloat(myBet))}</div>}
                 </div>
               </div>
@@ -3176,7 +3177,7 @@ function OddsRevealScreen({ race, bets, totalPot, odds }) {
           <div key={h.id} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 14px",marginBottom:6,background:"rgba(255,255,255,0.03)",borderRadius:10,border:`1px solid ${h.color}33`}}>
             <div style={{width:32,height:32,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",background:`${h.color}15`,border:`1.5px solid ${h.color}`}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
             <span style={{flex:1,color:h.color,fontWeight:700,fontSize:14}}><HorseName race={race} horseId={h.id}/> <span style={{color:"#c4cbb7",fontSize:10,fontWeight:400}}>({getCoatName(horseCoatIndex(race,h.id))})</span></span>
-            <span style={{fontFamily:"var(--track-label)",color:"#e5b678",fontSize:16}}>{odds[h.id]?`${odds[h.id].toFixed(2)}x`:"—"}</span>
+            <span style={{fontFamily:"var(--track-label)",color:"#e5b678",fontSize:16}}>{formatOdds(odds[h.id])}</span>
             {bets[h.id]>0&&<span style={{color:"#e4c48b",fontSize:12}}>your: ${bets[h.id]}</span>}
           </div>
         ))}
@@ -4661,7 +4662,7 @@ function HowItWorksPanel({ onClose }) {
         <div style={{color:"#c4cbb7",fontSize:10,letterSpacing:2,marginBottom:8}}>LIVE EXAMPLE — adjust bets to see odds change</div>
         {horses.map(h => {
           const myBet = bets[h.id]||0;
-          const odds = myBet > 0 ? (total/myBet).toFixed(2) : "—";
+          const odds = myBet > 0 ? total/myBet : null;
           return (
             <div key={h.id} style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
               <span style={{color:h.color,fontSize:12,fontWeight:700,flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{horseLabel(h.id,h.name)}</span>
@@ -4671,7 +4672,7 @@ function HowItWorksPanel({ onClose }) {
                   onChange={e=>setBets(b=>({...b,[h.id]:Math.max(0,parseInt(e.target.value)||0)}))}
                   style={{width:60,padding:"3px 6px",background:"rgba(255,255,255,0.07)",border:`1px solid ${h.color}44`,borderRadius:6,color:"#fff",fontSize:13,outline:"none",textAlign:"right"}}/>
               </div>
-              <span style={{fontFamily:"var(--track-label)",color:myBet>0?"#e4c48b":"#c4cbb7",fontSize:14,fontWeight:900,minWidth:48,textAlign:"right"}}>{myBet>0?`${odds}x`:"—"}</span>
+              <span style={{fontFamily:"var(--track-label)",color:myBet>0?"#e4c48b":"#c4cbb7",fontSize:14,fontWeight:900,minWidth:48,textAlign:"right"}}>{formatOdds(odds)}</span>
             </div>
           );
         })}
@@ -4679,7 +4680,7 @@ function HowItWorksPanel({ onClose }) {
           <span style={{color:"#c4cbb7",fontSize:12}}>Total pot</span>
           <span style={{color:"#e4c48b",fontFamily:"var(--track-label)",fontSize:14,fontWeight:900}}>${total}</span>
         </div>
-        <div style={{color:"#c4cbb7",fontSize:11,marginTop:8}}>If you bet $100 on War Horse and win → ${(total/(bets[0]||1)).toFixed(2)} × $100 = <span style={{color:"#97bd88",fontWeight:700}}>${((total/(bets[0]||1))*100).toFixed(2)}</span></div>
+        <div style={{color:"#c4cbb7",fontSize:11,marginTop:8}}>{bets[0]>0?<>A $100 share of the current pool on {horseLabel(0,horses[0].name)} at {formatOdds(total/bets[0])} returns <span style={{color:"#97bd88",fontWeight:700}}>${((total/bets[0])*100).toFixed(2)}</span>, including the stake.</>:<>No bets on {horseLabel(0,horses[0].name)} yet.</>} {ODDS_NOTE}</div>
       </div>
     );
   };
@@ -4732,8 +4733,8 @@ function HowItWorksPanel({ onClose }) {
           </div>
           <div style={{background:"rgba(229,182,120,0.06)",border:"1px solid #e5b67822",borderRadius:8,padding:"10px 14px",marginBottom:10}}>
             <div style={{color:"#e5b678",fontFamily:"var(--track-label)",fontSize:11,letterSpacing:2,marginBottom:4}}>THE FORMULA</div>
-            <div style={{color:"#e4c48b",fontFamily:"var(--track-label)",fontSize:14}}>Odds = Total Pot ÷ Amount Bet on Winner</div>
-            <div style={{color:"#c4cbb7",fontSize:12,marginTop:4}}>Payout = Your Bet × Odds</div>
+            <div style={{color:"#e4c48b",fontFamily:"var(--track-label)",fontSize:14}}>Payout = (Your Bet ÷ Total Bet on Winner) × Total Pot</div>
+            <div style={{color:"#c4cbb7",fontSize:12,marginTop:4}}>3-1 means 3 profit for every 1 staked, plus your stake back. {ODDS_NOTE}</div>
           </div>
           <OddsExample/>
         </Section>

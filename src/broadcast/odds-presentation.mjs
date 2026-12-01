@@ -1,3 +1,4 @@
+import {fractionalOdds,formatOdds} from '../data/odds-format.mjs';
 const amount=value=>Number.isFinite(Number(value))&&Number(value)>=0?Math.round(Number(value)*100)/100:0;
 export const potLabel=value=>amount(value).toLocaleString('en-US',{maximumFractionDigits:2});
 export function oddsPresentation(race){
@@ -9,7 +10,7 @@ export function oddsPresentation(race){
   const bettingPot=amount(race.oddsView?.totalPool??race.totalPool),auctionPot=race.entryMode==='auction'?amount(race.auction?.pot):0;
   return {ready:Array.isArray(horses),rows,bettingPot,auctionPot,totalPot:amount(bettingPot+auctionPot)};
 }
-// Exact decimal return multipliers, not net-profit "to one" odds.
+// Amounts retain cents (also used by auction bid and pot announcements).
 export function numberClips(value){
   const integer=n=>{
     for(const [scale,key] of [[1e9,'billion'],[1e6,'million'],[1000,'thousand'],[100,'hundred']])if(n>=scale)return [...integer(Math.floor(n/scale)),key,...(n%scale?integer(n%scale):[])];
@@ -18,10 +19,17 @@ export function numberClips(value){
   const [whole,fraction]=amount(value).toFixed(2).replace(/0+$/,'').replace(/\.$/,'').split('.');
   return [...integer(Number(whole)),...(fraction?['point',...fraction.split('').map(d=>'n'+d)]:[])];
 }
+export function oddsClips(multiplier){
+  const odds=fractionalOdds(multiplier);
+  if(!odds)return ['unbacked'];
+  if(odds.numerator===0)return ['stakeReturned'];
+  if(odds.numerator===odds.denominator)return ['evenMoney'];
+  return [...numberClips(odds.numerator),'to',...numberClips(odds.denominator)];
+}
 export function oddsCallPlan(presentation,clips){
   if(!presentation.ready)return [];
   const calls=[{key:'intro',text:'Final odds · Favorite to long shot',parts:['intro']},
-    ...presentation.rows.map(row=>({key:'horse'+row.id,horseId:row.id,text:`#${row.id+1} ${row.name} · ${row.odds===null?'Unbacked':row.odds.toFixed(2)+'× return'}`,parts:['horse'+(row.id+1),...(row.odds===null?['unbacked']:[...numberClips(row.odds),'times'])]})),
+    ...presentation.rows.map(row=>({key:'horse'+row.id,horseId:row.id,text:`#${row.id+1} ${row.name} · ${formatOdds(row.odds,'Unbacked')}`,parts:['horse'+(row.id+1),...oddsClips(row.odds)]})),
     {key:'pot',text:'Total pot · '+potLabel(presentation.totalPot),parts:['pot',...numberClips(presentation.totalPot)]}];
   const gap=.015;
   // Pitch-preserving tempo variants are prepared offline. No chipmunk playback,

@@ -1,3 +1,4 @@
+import {formatOdds,ODDS_NOTE} from '../data/odds-format.mjs';
 import {horseLabel} from '../data/horse-label.mjs';
 import {SILKS} from '../broadcast/playback.mjs';
 import {WinnerCircle} from '../broadcast/WinnerCircle';
@@ -66,9 +67,10 @@ export function RaceResultView({race,names:rawNames,winner,bets={},odds={},userB
     <p className="track-kicker">{preview?'Sample result':'Race complete'} · {race.name}</p>
     <WinnerCircle winner={winner} name={names[winner]} raceName={race.name} theme={race.theme} owner={owner}/>
     <div className="site-results-grid"><section className="site-panel site-final-field"><div className="site-section-heading"><h2>The final field</h2><span>Final odds</span></div>
-      {names.map((name,id)=><div className={'site-final-row '+(id===winner?'is-winner':'')} key={id}><RunnerNumber id={id}/><strong>{name}</strong>{id===winner&&<span className="site-winner-label">Winner</span>}<span>{odds[id]?`${Number(odds[id]).toFixed(2)}×`:'—'}</span>{Number(bets[id])>0&&<small>Bet {money(bets[id])}</small>}</div>)}
+      {names.map((name,id)=><div className={'site-final-row '+(id===winner?'is-winner':'')} key={id}><RunnerNumber id={id}/><strong>{name}</strong>{id===winner&&<span className="site-winner-label">Winner</span>}<span>{formatOdds(odds[id])}</span>{Number(bets[id])>0&&<small>Bet {money(bets[id])}</small>}</div>)}
+    <p className="site-ticket-note">{ODDS_NOTE}</p>
     </section><aside className="site-panel site-result-ticket"><p className="track-kicker">{hasTicket?'Your ticket':'From the rail'}</p><h2>{payout>0?'Winning ticket':hasTicket?'Ticket result':'You saw it happen.'}</h2>
-      {payout>0?<><strong className="site-payout">{money(payout)}</strong><p>Payout on a {money(stake)} stake at {Number(odds[winner]).toFixed(2)}×.</p></>:<p>{hasTicket?'Your ticket did not pay out.':'You watched this race without a wager.'}</p>}
+      {payout>0?<><strong className="site-payout">{money(payout)}</strong><p>Includes your {money(stake)} stake. Displayed odds: {formatOdds(odds[winner])}.</p></>:<p>{hasTicket?'Your ticket did not pay out.':'You watched this race without a wager.'}</p>}
       {userBalance!=null&&<p className="site-result-balance">Balance <strong>{money(userBalance)}</strong></p>}
       {preview&&<p className="site-preview-note">Design preview · sample result.</p>}
       {onWatchWinningRoll&&<button className="track-primary" onClick={onWatchWinningRoll}>Watch the winning roll</button>}

@@ -1,3 +1,4 @@
+import {formatOdds,ODDS_NOTE} from '../data/odds-format.mjs';
 import {horseLabel} from '../data/horse-label.mjs';
 import {RunnerNumber,RaceEntryView} from './RaceViews';
 import {RunnerSilk} from './RunnerSilk';
@@ -19,8 +20,9 @@ export function AuctionView({race,names:rawNames,typeLabel,conditionLabel,post,p
     {reveal?<div className="site-entry-grid">
       <section className="site-panel"><div className="site-section-heading"><div><p className="track-kicker">The field is set</p><h2>Meet the owners.</h2></div><span>6 runners</span></div>
         {names.map((name,id)=>{const owner=auction.owners[id],shown=id<auction.revealCount;const stake=ticket.poolBets[id]||0,odds=stake>0&&ticket.pool>0?ticket.pool/stake:null;return <div className={'site-auction-owner '+(shown?'is-revealed':'')} key={id}>
-          <RunnerNumber id={id}/><div><strong>{name}</strong><small>{shown?(owner?`${owner.username===username?'You':owner.username} · ${money(owner.amount)}`:'House runner · no owner'):'Owner reveal coming up'}</small></div><span>{shown&&odds?`${odds.toFixed(2)}×`:'—'}</span>
+          <RunnerNumber id={id}/><div><strong>{name}</strong><small>{shown?(owner?`${owner.username===username?'You':owner.username} · ${money(owner.amount)}`:'House runner · no owner'):'Owner reveal coming up'}</small></div><span>{shown?formatOdds(odds):'—'}</span>
         </div>;})}
+        <p className="site-ticket-note">{ODDS_NOTE}</p>
       </section>
       <aside className="site-panel site-ticket site-auction-countdown"><p className="track-kicker">Race starts in</p><strong className="site-auction-clock">{auction.firesIn}</strong><h2>All eyes on the gate.</h2><p>The race starts automatically. Stay here for the first roll.</p><dl><div><dt>Auction total</dt><dd>{money(auction.pot)}</dd></div><div><dt>Race betting pool</dt><dd>{money(ticket.pool)}</dd></div><div><dt>Your confirmed ticket</dt><dd>{money(ticket.confirmedPot)}</dd></div></dl></aside>
     </div>:tab==='bets'?<RaceEntryView embedded race={race} names={names} canBet confirmed={ticket.confirmed} bets={ticket.bets} totalBet={ticket.total} pot={ticket.pool} availableBalance={ticket.availableBalance} overBalance={ticket.total>ticket.availableBalance} countdown={auction.endsIn} onBet={ticket.onBet} onConfirm={ticket.onConfirm}/>:<div className="site-entry-grid site-auction-grid">

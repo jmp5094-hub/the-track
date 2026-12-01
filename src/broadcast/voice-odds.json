@@ -1573,5 +1573,110 @@
     "text": "ninety.",
     "offset": 146.4154648526077,
     "duration": 0.23024943310657597
+  },
+  "to": {
+    "text": "to",
+    "offset": 146.7057142857143,
+    "duration": 0.18888888888888888
+  },
+  "evenMoney": {
+    "text": "Even money",
+    "offset": 146.95460317460316,
+    "duration": 0.7243990929705215
+  },
+  "stakeReturned": {
+    "text": "Stake returned",
+    "offset": 147.7390022675737,
+    "duration": 1.2770068027210884
+  },
+  "to@1.25": {
+    "text": "to",
+    "offset": 149.0760090702948,
+    "duration": 0.16253968253968254
+  },
+  "evenMoney@1.25": {
+    "text": "Even money",
+    "offset": 149.29854875283448,
+    "duration": 0.5877324263038549
+  },
+  "stakeReturned@1.25": {
+    "text": "Stake returned",
+    "offset": 149.9462811791383,
+    "duration": 1.0317913832199546
+  },
+  "to@1.5": {
+    "text": "to",
+    "offset": 151.03807256235828,
+    "duration": 0.13596371882086167
+  },
+  "evenMoney@1.5": {
+    "text": "Even money",
+    "offset": 151.23403628117913,
+    "duration": 0.4893650793650794
+  },
+  "stakeReturned@1.5": {
+    "text": "Stake returned",
+    "offset": 151.78340136054422,
+    "duration": 0.8545351473922902
+  },
+  "to@1.75": {
+    "text": "to",
+    "offset": 152.6979365079365,
+    "duration": 0.11462585034013606
+  },
+  "evenMoney@1.75": {
+    "text": "Even money",
+    "offset": 152.87256235827664,
+    "duration": 0.4122902494331066
+  },
+  "stakeReturned@1.75": {
+    "text": "Stake returned",
+    "offset": 153.34485260770975,
+    "duration": 0.7200226757369614
+  },
+  "to@2": {
+    "text": "to",
+    "offset": 154.1248752834467,
+    "duration": 0.09435374149659864
+  },
+  "evenMoney@2": {
+    "text": "Even money",
+    "offset": 154.2792290249433,
+    "duration": 0.3506575963718821
+  },
+  "stakeReturned@2": {
+    "text": "Stake returned",
+    "offset": 154.6898866213152,
+    "duration": 0.6303854875283447
+  },
+  "to@2.25": {
+    "text": "to",
+    "offset": 155.38027210884354,
+    "duration": 0.08709750566893425
+  },
+  "evenMoney@2.25": {
+    "text": "Even money",
+    "offset": 155.52736961451248,
+    "duration": 0.3104988662131519
+  },
+  "stakeReturned@2.25": {
+    "text": "Stake returned",
+    "offset": 155.89786848072563,
+    "duration": 0.5572789115646258
+  },
+  "to@2.5": {
+    "text": "to",
+    "offset": 156.51514739229026,
+    "duration": 0.07653061224489796
+  },
+  "evenMoney@2.5": {
+    "text": "Even money",
+    "offset": 156.65167800453514,
+    "duration": 0.2786394557823129
+  },
+  "stakeReturned@2.5": {
+    "text": "Stake returned",
+    "offset": 156.99031746031747,
+    "duration": 0.5154195011337869
   }
 }
