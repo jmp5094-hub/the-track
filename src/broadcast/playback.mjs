@@ -1,6 +1,7 @@
 import {raceDistance,RACE_FORMATS,courseRules} from '../../functions/race-rules.mjs';
 import {planCommentary} from './commentary.mjs';
 import {raceTimeline,startsTieRound,openingSeconds} from '../../functions/race-timeline.mjs';
+import {finishStory} from './race-insight.mjs';
 // Presentation consumes settled engine history. It never rolls dice or changes results.
 export const SILKS = ['#00f5ff','#ff2d55','#ffd700','#97bd88','#bf5fff','#ff8c00'];
 export const PIPS = [[],[4],[0,8],[0,4,8],[0,2,6,8],[0,2,4,6,8],[0,2,3,5,6,8]];
@@ -37,7 +38,7 @@ export function leadersOf(positions,active=SEATS){
 export function worldAt(position,goal=12){
   return TRACK_FINISH-goal*SPACE+position*SPACE+SPACE/2;
 }
-export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={},type='standard',condition='sunny',palette={}){
+export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={},type='standard',condition='sunny',palette={},finalOdds=[]){
   const rolls=history?.rolls, winner=history?.winner, cycle=rollInterval/1000;
   if(!Array.isArray(rolls)||!rolls.length||!SEATS.includes(winner)||cycle<MOVE_END)return null;
   if(!rolls.every(r=>Array.isArray(r.dice)&&r.dice.length===(type==='triple_dice'?3:2)&&r.dice.every(d=>Number.isInteger(d)&&d>=1&&d<=6)&&
@@ -57,12 +58,15 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
   const opening=openingSeconds(history),launchAt=GO+opening;
   const starts=raceTimeline(history,rollInterval).starts.map(ms=>ms/1000);
   const end=starts.at(-1)+MOVE_END;
-  const {cues,stories}=planCommentary({rolls,positions,cycle,starts,extendedTies:history.engineVersion>=4,goalAt,tieStart,tieActive,type,voice,palette,timing:{FIRST_ROLL:starts[0],GO:launchAt,VOICE,MOVE_END,opening}});
+  const {cues,stories}=planCommentary({rolls,positions,cycle,starts,extendedTies:history.engineVersion>=4,goalAt,tieStart,tieActive,type,condition,version:history.engineVersion||1,voice,palette,finalOdds,timing:{FIRST_ROLL:starts[0],GO:launchAt,VOICE,MOVE_END,opening}});
   const lastCall=cues.at(-1);
   const winAt=Math.max(end+.15,(lastCall?.time||0)+(lastCall?.duration||0)+.3);
   const winOptions=(palette.seed??rolls[0].dice[0])%2?['winAlt'+(winner+1),'win'+(winner+1)]:['win'+(winner+1),'winAlt'+(winner+1)];
+  const fallbackKey=winOptions.find(key=>voice[key]);
+  const ending=finishStory({rolls,positions,winner,tieStart});
+  if(ending&&voice['finish'+ending+winner])winOptions.unshift('finish'+ending+winner);
   const winKey=winOptions.find(key=>voice[key]&&!palette.recent?.includes(key))||winOptions.find(key=>voice[key]);
-  const win=voice[winKey]?{...voice[winKey],key:winKey,time:winAt,kind:'winner'}:null;if(win)cues.push(win);
+  const win=voice[winKey]?{...voice[winKey],key:winKey,time:winAt,kind:'winner',...(winKey!==fallbackKey&&fallbackKey?{fallback:{...voice[fallbackKey],key:fallbackKey,time:winAt,kind:'winner'}}:{})}:null;if(win)cues.push(win);
   function sample(seconds){
     const time=Math.max(0,seconds),done=time>=end;
     const index=starts.findLastIndex(start=>time>=start);
@@ -113,7 +117,7 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
       done,winner:done?winner:null,leaderX:Math.max(...active.map(id=>world[id])),
       opening,launchAt,firstRollAt:starts[0],launched:time>=launchAt,cue};
   }
-  return {sample,cues,end,endHold:Math.max(3.4,winAt-end+(win?.duration||0)+.6),cycle,starts,winningRollAt:starts.at(-1)};
+  return {sample,cues,end,endHold:Math.max(3.4,winAt-end+Math.max(win?.duration||0,win?.fallback?.duration||0)+.6),cycle,starts,winningRollAt:starts.at(-1)};
 }
 export function describeRoll(roll,previous,type='standard',previousLegDone=[]){
   if(!roll)return type==='magic_dice'?'First die: horse. Second die: distance. Race out and back.':type==='triple_dice'?'Three dice move their matching horses.':'Every matching die moves its numbered horse one space.';

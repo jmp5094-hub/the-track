@@ -1,0 +1,578 @@
+{
+  "finishcomeback0": {
+    "file": "race-insight-v1",
+    "text": "From last to first! Number one wins!",
+    "offset": 0,
+    "duration": 3.6285714285714286
+  },
+  "finishrunaway0": {
+    "file": "race-insight-v1",
+    "text": "Number one never looked back!",
+    "offset": 3.7485714285714287,
+    "duration": 1.9415419501133786
+  },
+  "finishclose0": {
+    "file": "race-insight-v1",
+    "text": "Number one survives a thriller!",
+    "offset": 5.810113378684807,
+    "duration": 2.1399773242630387
+  },
+  "finishrolloff0": {
+    "file": "race-insight-v1",
+    "text": "Number one wins the roll-off!",
+    "offset": 8.070090702947846,
+    "duration": 2.0356689342403627
+  },
+  "finishcomeback1": {
+    "file": "race-insight-v1",
+    "text": "From last to first! Number two wins!",
+    "offset": 10.225759637188208,
+    "duration": 3.82437641723356
+  },
+  "finishrunaway1": {
+    "file": "race-insight-v1",
+    "text": "Number two never looked back!",
+    "offset": 14.170136054421768,
+    "duration": 1.9438095238095239
+  },
+  "finishclose1": {
+    "file": "race-insight-v1",
+    "text": "Number two survives a thriller!",
+    "offset": 16.233945578231292,
+    "duration": 2.15140589569161
+  },
+  "finishrolloff1": {
+    "file": "race-insight-v1",
+    "text": "Number two wins the roll-off!",
+    "offset": 18.505351473922904,
+    "duration": 2.1889795918367345
+  },
+  "finishcomeback2": {
+    "file": "race-insight-v1",
+    "text": "From last to first! Number three wins!",
+    "offset": 20.81433106575964,
+    "duration": 3.802063492063492
+  },
+  "finishrunaway2": {
+    "file": "race-insight-v1",
+    "text": "Number three never looked back!",
+    "offset": 24.73639455782313,
+    "duration": 1.9763038548752834
+  },
+  "finishclose2": {
+    "file": "race-insight-v1",
+    "text": "Number three survives a thriller!",
+    "offset": 26.832698412698413,
+    "duration": 2.251224489795918
+  },
+  "finishrolloff2": {
+    "file": "race-insight-v1",
+    "text": "Number three wins the roll-off!",
+    "offset": 29.20392290249433,
+    "duration": 2.1879138321995466
+  },
+  "finishcomeback3": {
+    "file": "race-insight-v1",
+    "text": "From last to first! Number four wins!",
+    "offset": 31.511836734693876,
+    "duration": 3.916938775510204
+  },
+  "finishrunaway3": {
+    "file": "race-insight-v1",
+    "text": "Number four never looked back!",
+    "offset": 35.54877551020408,
+    "duration": 1.950408163265306
+  },
+  "finishclose3": {
+    "file": "race-insight-v1",
+    "text": "Number four survives a thriller!",
+    "offset": 37.61918367346939,
+    "duration": 2.2539909297052154
+  },
+  "finishrolloff3": {
+    "file": "race-insight-v1",
+    "text": "Number four wins the roll-off!",
+    "offset": 39.9931746031746,
+    "duration": 2.2048979591836733
+  },
+  "finishcomeback4": {
+    "file": "race-insight-v1",
+    "text": "From last to first! Number five wins!",
+    "offset": 42.318072562358275,
+    "duration": 3.9578684807256237
+  },
+  "finishrunaway4": {
+    "file": "race-insight-v1",
+    "text": "Number five never looked back!",
+    "offset": 46.3959410430839,
+    "duration": 2.0647392290249433
+  },
+  "finishclose4": {
+    "file": "race-insight-v1",
+    "text": "Number five survives a thriller!",
+    "offset": 48.58068027210884,
+    "duration": 2.3014285714285716
+  },
+  "finishrolloff4": {
+    "file": "race-insight-v1",
+    "text": "Number five wins the roll-off!",
+    "offset": 51.002108843537414,
+    "duration": 2.197709750566893
+  },
+  "finishcomeback5": {
+    "file": "race-insight-v1",
+    "text": "From last to first! Number six wins!",
+    "offset": 53.319818594104305,
+    "duration": 3.9498639455782314
+  },
+  "finishrunaway5": {
+    "file": "race-insight-v1",
+    "text": "Number six never looked back!",
+    "offset": 57.38968253968254,
+    "duration": 1.9900226757369615
+  },
+  "finishclose5": {
+    "file": "race-insight-v1",
+    "text": "Number six survives a thriller!",
+    "offset": 59.4997052154195,
+    "duration": 2.373968253968254
+  },
+  "finishrolloff5": {
+    "file": "race-insight-v1",
+    "text": "Number six wins the roll-off!",
+    "offset": 61.99367346938776,
+    "duration": 2.2017006802721086
+  },
+  "need2_0": {
+    "file": "race-insight-v1",
+    "text": "One needs doubles!",
+    "offset": 64.31537414965986,
+    "duration": 1.2814739229024943
+  },
+  "need3_0": {
+    "file": "race-insight-v1",
+    "text": "One needs triples!",
+    "offset": 65.71684807256236,
+    "duration": 1.4278458049886622
+  },
+  "oddsLead0": {
+    "file": "race-insight-v1",
+    "text": "One at",
+    "offset": 67.26469387755103,
+    "duration": 0.7991836734693878
+  },
+  "favorite0": {
+    "file": "race-insight-v1",
+    "text": "Favorite one takes over!",
+    "offset": 68.1838775510204,
+    "duration": 1.830045351473923
+  },
+  "outsider0": {
+    "file": "race-insight-v1",
+    "text": "Long shot one leads!",
+    "offset": 70.13392290249433,
+    "duration": 2.0163038548752836
+  },
+  "need2_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs doubles!",
+    "offset": 72.27022675736961,
+    "duration": 1.7312698412698413
+  },
+  "need3_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs triples!",
+    "offset": 74.12149659863945,
+    "duration": 1.8447619047619048
+  },
+  "oddsLead1": {
+    "file": "race-insight-v1",
+    "text": "Two at",
+    "offset": 76.08625850340137,
+    "duration": 0.7324489795918367
+  },
+  "favorite1": {
+    "file": "race-insight-v1",
+    "text": "Favorite two takes over!",
+    "offset": 76.9387074829932,
+    "duration": 1.9820861678004535
+  },
+  "outsider1": {
+    "file": "race-insight-v1",
+    "text": "Long shot two leads!",
+    "offset": 79.04079365079365,
+    "duration": 1.9900907029478458
+  },
+  "need2_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs doubles!",
+    "offset": 81.1508843537415,
+    "duration": 1.8102267573696145
+  },
+  "need3_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs triples!",
+    "offset": 83.08111111111111,
+    "duration": 1.9105215419501134
+  },
+  "oddsLead2": {
+    "file": "race-insight-v1",
+    "text": "Three at",
+    "offset": 85.11163265306122,
+    "duration": 0.847437641723356
+  },
+  "favorite2": {
+    "file": "race-insight-v1",
+    "text": "Favorite three takes over!",
+    "offset": 86.07907029478459,
+    "duration": 2.040204081632653
+  },
+  "outsider2": {
+    "file": "race-insight-v1",
+    "text": "Long shot three leads!",
+    "offset": 88.23927437641723,
+    "duration": 2.071201814058957
+  },
+  "need2_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs doubles!",
+    "offset": 90.43047619047618,
+    "duration": 1.7020181405895691
+  },
+  "need3_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs triples!",
+    "offset": 92.25249433106576,
+    "duration": 1.7789795918367346
+  },
+  "oddsLead3": {
+    "file": "race-insight-v1",
+    "text": "Four at",
+    "offset": 94.1514739229025,
+    "duration": 0.7959410430839002
+  },
+  "favorite3": {
+    "file": "race-insight-v1",
+    "text": "Favorite four takes over!",
+    "offset": 95.0674149659864,
+    "duration": 2.043265306122449
+  },
+  "outsider3": {
+    "file": "race-insight-v1",
+    "text": "Long shot four leads!",
+    "offset": 97.23068027210884,
+    "duration": 2.0862131519274376
+  },
+  "need2_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs doubles!",
+    "offset": 99.43689342403628,
+    "duration": 1.7389795918367348
+  },
+  "need3_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs triples!",
+    "offset": 101.29587301587301,
+    "duration": 1.8715873015873017
+  },
+  "oddsLead4": {
+    "file": "race-insight-v1",
+    "text": "Five at",
+    "offset": 103.28746031746032,
+    "duration": 0.9000907029478458
+  },
+  "favorite4": {
+    "file": "race-insight-v1",
+    "text": "Favorite five takes over!",
+    "offset": 104.30755102040817,
+    "duration": 1.9859637188208616
+  },
+  "outsider4": {
+    "file": "race-insight-v1",
+    "text": "Long shot five leads!",
+    "offset": 106.41351473922903,
+    "duration": 2.0653514739229024
+  },
+  "need2_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs doubles!",
+    "offset": 108.59886621315192,
+    "duration": 1.7950566893424036
+  },
+  "need3_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs triples!",
+    "offset": 110.51392290249433,
+    "duration": 1.9347392290249432
+  },
+  "oddsLead5": {
+    "file": "race-insight-v1",
+    "text": "Six at",
+    "offset": 112.56866213151928,
+    "duration": 0.8640816326530613
+  },
+  "favorite5": {
+    "file": "race-insight-v1",
+    "text": "Favorite six takes over!",
+    "offset": 113.55274376417233,
+    "duration": 2.1077551020408163
+  },
+  "outsider5": {
+    "file": "race-insight-v1",
+    "text": "Long shot six leads!",
+    "offset": 115.78049886621315,
+    "duration": 2.0364625850340135
+  },
+  "need1_0": {
+    "file": "race-insight-v1",
+    "text": "One more one!",
+    "offset": 117.93696145124717,
+    "duration": 0.9623809523809523
+  },
+  "magic1_0": {
+    "file": "race-insight-v1",
+    "text": "One needs one!",
+    "offset": 119.01934240362812,
+    "duration": 1.027392290249433
+  },
+  "magic2_0": {
+    "file": "race-insight-v1",
+    "text": "One needs two!",
+    "offset": 120.16673469387756,
+    "duration": 0.998344671201814
+  },
+  "magic3_0": {
+    "file": "race-insight-v1",
+    "text": "One needs three!",
+    "offset": 121.28507936507937,
+    "duration": 1.1288888888888888
+  },
+  "magic4_0": {
+    "file": "race-insight-v1",
+    "text": "One needs four!",
+    "offset": 122.53396825396825,
+    "duration": 1.0219727891156463
+  },
+  "magic5_0": {
+    "file": "race-insight-v1",
+    "text": "One needs five!",
+    "offset": 123.6759410430839,
+    "duration": 1.251156462585034
+  },
+  "magic6_0": {
+    "file": "race-insight-v1",
+    "text": "One needs six!",
+    "offset": 125.04709750566893,
+    "duration": 1.4746485260770974
+  },
+  "need1_1": {
+    "file": "race-insight-v1",
+    "text": "One more two!",
+    "offset": 126.64174603174604,
+    "duration": 0.9661904761904762
+  },
+  "magic1_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs one!",
+    "offset": 127.7279365079365,
+    "duration": 1.2303174603174603
+  },
+  "magic2_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs two!",
+    "offset": 129.07825396825396,
+    "duration": 1.3293424036281178
+  },
+  "magic3_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs three!",
+    "offset": 130.52759637188208,
+    "duration": 1.3515646258503402
+  },
+  "magic4_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs four!",
+    "offset": 131.99916099773242,
+    "duration": 1.1560544217687074
+  },
+  "magic5_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs five!",
+    "offset": 133.27521541950114,
+    "duration": 1.3790702947845805
+  },
+  "magic6_1": {
+    "file": "race-insight-v1",
+    "text": "Two needs six!",
+    "offset": 134.77428571428572,
+    "duration": 1.6775283446712017
+  },
+  "need1_2": {
+    "file": "race-insight-v1",
+    "text": "One more three!",
+    "offset": 136.5718140589569,
+    "duration": 0.919047619047619
+  },
+  "magic1_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs one!",
+    "offset": 137.61086167800454,
+    "duration": 1.2789569160997731
+  },
+  "magic2_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs two!",
+    "offset": 139.0098185941043,
+    "duration": 1.379795918367347
+  },
+  "magic3_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs three!",
+    "offset": 140.50961451247164,
+    "duration": 1.5046485260770974
+  },
+  "magic4_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs four!",
+    "offset": 142.13426303854877,
+    "duration": 1.2636507936507937
+  },
+  "magic5_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs five!",
+    "offset": 143.51791383219955,
+    "duration": 1.5297278911564627
+  },
+  "magic6_2": {
+    "file": "race-insight-v1",
+    "text": "Three needs six!",
+    "offset": 145.167641723356,
+    "duration": 1.786530612244898
+  },
+  "need1_3": {
+    "file": "race-insight-v1",
+    "text": "One more four!",
+    "offset": 147.0741723356009,
+    "duration": 1.0482766439909297
+  },
+  "magic1_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs one!",
+    "offset": 148.24244897959184,
+    "duration": 1.2860090702947846
+  },
+  "magic2_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs two!",
+    "offset": 149.6484580498866,
+    "duration": 1.2438548752834466
+  },
+  "magic3_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs three!",
+    "offset": 151.01231292517008,
+    "duration": 1.3706802721088436
+  },
+  "magic4_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs four!",
+    "offset": 152.50299319727893,
+    "duration": 1.3573015873015872
+  },
+  "magic5_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs five!",
+    "offset": 153.9802947845805,
+    "duration": 1.431655328798186
+  },
+  "magic6_3": {
+    "file": "race-insight-v1",
+    "text": "Four needs six!",
+    "offset": 155.53195011337868,
+    "duration": 1.6484126984126983
+  },
+  "need1_4": {
+    "file": "race-insight-v1",
+    "text": "One more five!",
+    "offset": 157.3003628117914,
+    "duration": 1.06
+  },
+  "magic1_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs one!",
+    "offset": 158.4803628117914,
+    "duration": 1.2996598639455783
+  },
+  "magic2_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs two!",
+    "offset": 159.90002267573695,
+    "duration": 1.2736507936507937
+  },
+  "magic3_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs three!",
+    "offset": 161.29367346938776,
+    "duration": 1.4178684807256237
+  },
+  "magic4_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs four!",
+    "offset": 162.83154195011338,
+    "duration": 1.3895918367346938
+  },
+  "magic5_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs five!",
+    "offset": 164.34113378684808,
+    "duration": 1.4393197278911565
+  },
+  "magic6_4": {
+    "file": "race-insight-v1",
+    "text": "Five needs six!",
+    "offset": 165.90045351473924,
+    "duration": 1.691609977324263
+  },
+  "need1_5": {
+    "file": "race-insight-v1",
+    "text": "One more six!",
+    "offset": 167.7120634920635,
+    "duration": 1.0960997732426303
+  },
+  "magic1_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs one!",
+    "offset": 168.92816326530613,
+    "duration": 1.307936507936508
+  },
+  "magic2_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs two!",
+    "offset": 170.35609977324262,
+    "duration": 1.369750566893424
+  },
+  "magic3_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs three!",
+    "offset": 171.84585034013605,
+    "duration": 1.4205668934240363
+  },
+  "magic4_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs four!",
+    "offset": 173.38641723356008,
+    "duration": 1.3569614512471655
+  },
+  "magic5_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs five!",
+    "offset": 174.86337868480726,
+    "duration": 1.5013378684807257
+  },
+  "magic6_5": {
+    "file": "race-insight-v1",
+    "text": "Six needs six!",
+    "offset": 176.484716553288,
+    "duration": 1.8302721088435374
+  }
+}

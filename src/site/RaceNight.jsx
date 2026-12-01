@@ -17,6 +17,7 @@ import {PrivateHostResults} from './PrivateHostResults';
 import {PrivateStage,PrivateGate,PrivateDialog} from './PrivateStage';
 import {PrivateReadyBoard,confirmPrivateStart} from './PrivateReadyBoard';
 import {privateReadiness} from '../../functions/private-ready.mjs';
+import {privateOdds} from '../broadcast/race-insight.mjs';
 import {raceAudio} from '../broadcast/audio-session';
 import {useAuctionAnnouncement} from '../broadcast/useAuctionAnnouncement';
 import './race-night.css';
@@ -81,7 +82,7 @@ function NightRace({race,night,display=false,host=false,api,onSettled,onError}){
   const late=history&&privateRaceNow()>privateStartAt(race)+raceTimeline(history).duration+25000;
   if(finished||late||(!host&&race.finished))return <PrivateCelebration display={host||display} race={{...race,winner:race.winner??history?.winner}} result={host||display?undefined:race.memberResults?.[race.viewerName]}/>;
   if(!history)return <PrivateGate race={race} host={host}/>;
-  return <Broadcast key={race.code} race={synthetic} history={history} names={race.horses} clock={privateRaceNow} startTime={privateStartAt(race)} onFinish={completed} silent={!host} presentation={host?'host':'guest'} privateTicket={host||display?null:{bets:race.members?.[race.viewerName]?.bets||{},ownedHorseId:race.auction?.ownHorseId}} nightMode/>;
+  return <Broadcast key={race.code} race={synthetic} history={history} finalOdds={privateOdds(race)} names={race.horses} clock={privateRaceNow} startTime={privateStartAt(race)} onFinish={completed} silent={!host} presentation={host?'host':'guest'} privateTicket={host||display?null:{bets:race.members?.[race.viewerName]?.bets||{},ownedHorseId:race.auction?.ownHorseId}} nightMode/>;
 }
 function HostNightRoom({race,night,api,accept,onError,error,pending,act,makeHorses,qa,refresh,connected}){
   useAuctionAnnouncement({race,connected,enabled:!night.closed});

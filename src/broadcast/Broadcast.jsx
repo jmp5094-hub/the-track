@@ -7,6 +7,9 @@ import {buildPlayback,describeRoll,rootingHint,LAND,MOVE,MOVE_END,PIPS,SILKS,HUR
 import voice from './voice.json';
 import extraVoice from './voice-variety.json';
 import storyVoice from './voice-story.json';
+import insightVoice from './voice-insight.json';
+import oddsVoice from './voice-odds.json';
+import {withOddsVocabulary,composeRaceCall} from './insight-voice.mjs';
 import formatVoice from './voice-format.json';
 import {createCommentaryMemory} from './commentary-memory.mjs';
 import {playRaceCall,CALL_LATE} from './race-caller.mjs';
@@ -26,7 +29,7 @@ import {ThemeBadge} from '../site/RaceTheme';
 
 const readPreference=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
 const savePreference=(key,value)=>{try{localStorage.setItem(key,String(value));}catch{}};
-const commentary={...voice,...extraVoice,...tieVoice,...storyVoice,...formatVoice};
+const commentary=withOddsVocabulary({...voice,...extraVoice,...tieVoice,...storyVoice,...formatVoice,...insightVoice},oddsVoice);
 let callerStorage;try{callerStorage=window.sessionStorage;}catch{}
 const callerMemory=createCommentaryMemory(callerStorage);
 const COMPACT_RACE='(orientation: landscape) and (max-height: 600px)';
@@ -63,10 +66,11 @@ export function RaceField({frame,names,follow,onFollow,flat=false,interactive=tr
 
 export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,names:rawNames,clock=Date.now,startTime=0,replay=false,
   speedRef,onFinish=()=>{},effects={},owners,bets={},
-  controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV',presentation='personal',privateTicket=null}){
+  controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV',presentation='personal',privateTicket=null,finalOdds=null}){
   const theme=raceTheme(race.theme);
   const names=rawNames.map((name,id)=>horseLabel(id,name));
-  const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition,callerMemory.forRace(race.id)),[history,interval,spaces,tieSpaces,race.type,race.condition,race.id]);
+  const oddsKey=JSON.stringify(finalOdds||race.finalOdds||[]);
+  const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition,callerMemory.forRace(race.id),JSON.parse(oddsKey)),[history,interval,spaces,tieSpaces,race.type,race.condition,race.id,oddsKey]);
   const savedKey='track-follow-'+race.id;
   const backed=Object.keys(bets).map(Number).filter(id=>Number(bets[id])>0&&id>=0&&id<6);
   const isPrivate=Boolean(race._privateCode||String(race.id||'').startsWith('private_'));
@@ -123,7 +127,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       audio.current.context=ctx;
       audio.current.mix??=createRaceSoundscape(ctx);
       const session=audio.current;
-      session.promise??=Promise.all(['announcer','race-calls-v2','race-story','format-calls','tie-rolloff'].map(async file=>{const buffer=await loadAnnouncer(ctx,file);(session.buffers??={})[file]=buffer;})).catch(()=>{session.promise=undefined;});
+      session.promise??=Promise.all(['announcer','race-calls-v2','race-story','format-calls','tie-rolloff','race-insight-v1','odds-calls'].map(async file=>{const buffer=await loadAnnouncer(ctx,file);(session.buffers??={})[file]=buffer;})).catch(()=>{session.promise=undefined;});
     }catch{}
   }
   useEffect(()=>{
@@ -186,9 +190,17 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       if(cue&&cueTag!==lastCue&&(cue.kind!=='open'||replay||!frame.opening)){
         const offset=frame.time-cue.time;
         if(offset>CALL_LATE)lastCue=cueTag;
-        const buffer=audio.current.buffers?.[cue.file||'announcer'];
+        let buffer=audio.current.buffers?.[cue.file||'announcer'];
+        if(cue.parts&&sound){
+          const cache=audio.current.composed??=new Map();
+          const key=cue.parts.map(p=>`${p.file}:${p.offset}:${p.duration}`).join('|');
+          buffer=cache.get(key);
+          if(!buffer){buffer=composeRaceCall(ctx,audio.current.buffers||{},cue);if(buffer)cache.set(key,buffer);}
+        }
+        const spoken=!buffer&&cue.fallback?cue.fallback:cue;
+        if(spoken!==cue)buffer=audio.current.buffers?.[spoken.file||'announcer'];
         if(sound&&offset<=CALL_LATE&&buffer){
-          const source=playRaceCall(raceAudio,buffer,cue,frame.time,speed);
+          const source=playRaceCall(raceAudio,buffer,spoken,frame.time,speed);
           if(source){audio.current.source=source;lastCue=cueTag;callerMemory.heard(cue.key);}
         }
       }
