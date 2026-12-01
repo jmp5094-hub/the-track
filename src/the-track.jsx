@@ -2870,7 +2870,7 @@ function AuctionLobbyScreen({ schedule, now, onEnterRace, sharedPot={}, onBack }
       lot:Math.min(6,Math.floor((now-opensAt)/30000)+1),ticket:confirmed[race.id]?.pot||0,confirmed:!!confirmed[race.id],
       countdown:fmtCD(Math.max(0,(deadline-now)/1000))};
   });
-  return <LobbyView auction races={races} onRegularLobby={onBack} onEnterRace={row=>onEnterRace(schedule.find(r=>r.id===row.id))}/>;
+  return <LobbyView auction races={races} onEnterRace={row=>onEnterRace(schedule.find(r=>r.id===row.id))}/>;
 }
 
 function LobbyScreen({ schedule, now, onEnterRace, userBets, friendRaces={}, sharedPot={} }) {
