@@ -19,6 +19,7 @@ export function createRaceSoundscape(ctx){
   const unregister=raceAudio.registerStop(stop,ctx);
   function sync(frame,options,speed=1){
     if(disposed)return;
+    if(!raceAudio.ownsContext(ctx)){stop();return;}
     plan=raceAudioPlan(frame,options);
     if(!plan.active){if(wasActive||shots.size)stop();return;}
     if(!plan.effects&&shots.size){for(const source of shots){try{source.stop();}catch{}}shots.clear();}
@@ -32,7 +33,7 @@ export function createRaceSoundscape(ctx){
     }
   }
   function effect(kind,{duration,level=1,speed=1,pan=0,offset=0}={}){
-    if(disposed||!plan.effects||!buffers[kind])return false;
+    if(disposed||!raceAudio.ownsContext(ctx)||!plan.effects||!buffers[kind])return false;
     const seconds=Math.min(duration||buffers[kind].duration-offset,buffers[kind].duration-offset)/speed;
     if(seconds<=0)return false;
     const source=ctx.createBufferSource(),gain=ctx.createGain(),panner=ctx.createStereoPanner();

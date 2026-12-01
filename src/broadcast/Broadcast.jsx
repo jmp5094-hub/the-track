@@ -118,7 +118,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     catch{setFullscreenError('Fullscreen is unavailable in this browser. Use its full-screen control.');}
   }
   const container=useRef(null),view=useRef(null),viewPresented=useRef(false),audio=useRef({}),settings=useRef({});
-  settings.current={onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady};
+  settings.current={onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady,audioRunning:audioState.running};
   function stopVoice(){const source=audio.current.source;if(source){try{source.stop();}catch{}audio.current.source=null;}}
   function prepareAudio(){
     try{
@@ -161,7 +161,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       const frame={...playback.sample(elapsed),countdown:Math.max(0,Math.ceil(-elapsed)),follow:s.follow,overview:s.fieldOverview,steady:s.viewMode==='steady'};
       const paused=Boolean(control?.paused);
       const ctx=audio.current.context;
-      const sound=s.soundOn&&s.audioReady&&!paused&&document.visibilityState!=='hidden'&&ctx?.state==='running';
+      const sound=s.soundOn&&s.audioReady&&s.audioRunning&&!paused&&document.visibilityState!=='hidden'&&raceAudio.ownsContext(ctx)&&ctx?.state==='running';
       const withEffects=sound&&s.audioMix!=='caller';
       audio.current.mix?.sync(frame,{enabled:sound,paused,mix:s.audioMix},speed);
       if(!sound)stopVoice();

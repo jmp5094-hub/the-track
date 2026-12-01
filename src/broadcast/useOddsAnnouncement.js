@@ -14,10 +14,11 @@ function joinClips(ctx,atlas,cue){
   return buffer;
 }
 export function useOddsAnnouncement({host,starting,raceId,startTime,clock,plan}){
-  const audio=useRaceAudio(),latest=useRef({});latest.current={starting,startTime,clock,plan,audible:host&&audio.enabled&&audio.voiceReady};
+  const audio=useRaceAudio(),latest=useRef({}),memory=useRef({});latest.current={starting,startTime,clock,plan,audible:host&&audio.running&&audio.voiceReady};
+  if(memory.current.raceId!==raceId)memory.current={raceId,seen:new Set()};
   useEffect(()=>{
     if(!host)return;
-    let disposed=false,atlas,source,timer,retryAt=0,loading=false;const seen=new Set(),buffers=new Map();
+    let disposed=false,atlas,source,timer,retryAt=0,loading=false;const seen=memory.current.seen,buffers=new Map();
     const stop=()=>{source?.stop();source=null;};
     const load=()=>{if(loading||atlas||performance.now()<retryAt)return;loading=true;raceAudio.load('odds-calls').then(value=>{if(!disposed)atlas=value;}).catch(()=>{retryAt=performance.now()+2000;}).finally(()=>{loading=false;});};
     const draw=()=>{
@@ -40,5 +41,5 @@ export function useOddsAnnouncement({host,starting,raceId,startTime,clock,plan})
     const hide=()=>{if(document.visibilityState!=='visible')stop();};document.addEventListener('visibilitychange',hide);
     timer=requestAnimationFrame(draw);
     return()=>{disposed=true;cancelAnimationFrame(timer);stop();document.removeEventListener('visibilitychange',hide);};
-  },[host,raceId]);
+  },[host,raceId,audio.generation]);
 }

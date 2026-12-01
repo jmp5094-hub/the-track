@@ -22,10 +22,13 @@ class Context {
   close(){this.transition('closed');return Promise.resolve();}
 }
 function setup({values={},load=async()=>({duration:20}),create}={}){
-  const data=new Map(Object.entries(values)),contexts=[];let visible=true;
+  const data=new Map(Object.entries(values)),contexts=[],jobs=new Map();let visible=true,now=0,nextJob=0;
+  const schedule=(fn,delay)=>{const id=++nextJob;jobs.set(id,{fn,at:now+delay});return id;};
+  const advance=async ms=>{const until=now+ms;const move=to=>{for(const c of contexts)if(c.state==='running'&&!c.frozen)c.currentTime+=(to-now)/1000;now=to;};
+    for(;;){const due=[...jobs].filter(([,j])=>j.at<=until).sort((a,b)=>a[1].at-b[1].at)[0];if(!due)break;move(due[1].at);jobs.delete(due[0]);due[1].fn();await tick();}move(until);await tick();};
   const manager=createAudioManager({storage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},
-    createContext:create||(()=>{const c=new Context();contexts.push(c);return c;}),loadBuffer:load,visible:()=>visible});
-  return {manager,data,contexts,visibility(v){visible=v;manager.visibilityChanged();}};
+    createContext:()=>{const c=create?create():new Context();contexts.push(c);return c;},loadBuffer:load,visible:()=>visible,schedule,cancel:id=>jobs.delete(id)});
+  return {manager,data,contexts,advance,jobs,visibility(v){visible=v;manager.visibilityChanged();}};
 }
 test('saved on means Enable sound until a real resume succeeds; one tap unlocks one context',async()=>{
   const {manager:m,contexts}=setup({values:{tt_sound:'1',tt_music:'1'}});
@@ -35,11 +38,11 @@ test('saved on means Enable sound until a real resume succeeds; one tap unlocks 
   m.resume();await tick();assert.equal(contexts.length,1);assert.equal(contexts[0].resumeCalls,1);
 });
 test('blocked and interrupted sessions retry on one tap without first disabling the preference',async()=>{
-  const {manager:m,contexts}=setup({values:{tt_sound:'1'}});const ctx=m.getContext();ctx.blocked=true;
+  const {manager:m,contexts,advance}=setup({values:{tt_sound:'1'}});const ctx=m.getContext();ctx.blocked=true;
   m.resume();await tick();assert.equal(m.getSnapshot().status,'locked');
   ctx.blocked=false;m.toggle();await tick();assert.equal(m.getSnapshot().status,'on');
   ctx.transition('interrupted');assert.equal(m.getSnapshot().status,'interrupted');
-  m.toggle();await tick();assert.equal(m.getSnapshot().enabled,true);assert.equal(m.getSnapshot().status,'on');assert.equal(contexts.length,1);
+  m.toggle();await advance(250);assert.equal(m.getSnapshot().enabled,true);assert.equal(m.getSnapshot().status,'on');assert.equal(contexts.length,2);
 });
 test('music waits for the caller to load and an off tap wins over pending loads and resumes',async()=>{
   const releases=[];const {manager:m,contexts}=setup({load:()=>new Promise(resolve=>releases.push(resolve))});
@@ -80,9 +83,9 @@ test('master mute stops caller, loops and registered effects immediately, includ
   m.resume();assert.equal(m.getSnapshot().status,'off');
 });
 test('backgrounding silences audio and returning resumes current audio without reviving a stale call',async()=>{
-  const {manager:m,contexts,visibility}=setup();m.setEnabled(true);await tick();m.playVoice({duration:5});const old=contexts[0].sources.at(-1);
+  const {manager:m,contexts,visibility,advance}=setup();m.setEnabled(true);await tick();m.playVoice({duration:5});const old=contexts[0].sources.at(-1);
   visibility(false);assert.equal(old.stopped,true);assert.equal(m.getSnapshot().status,'background');assert.equal(m.getSnapshot().running,false);
-  contexts[0].transition('interrupted');visibility(true);await tick();
+  contexts[0].transition('interrupted');visibility(true);await advance(250);
   assert.equal(m.getSnapshot().status,'on');assert.equal(old.stopped,true);assert.equal(m.output('music').gain.value,.45);
 });
 test('caller-only and music level use the common gain graph and survive reload',async()=>{
@@ -136,23 +139,64 @@ test('context-owned effect cleanup is released after a restart; site cleanup sta
   assert.equal(effects,1);assert.equal(site,2);
 });
 
-test('first tap after leaving the app replaces a silent route even if the old context reports running',async()=>{
-  const {manager:m,contexts,visibility}=setup();m.setEnabled(true);await tick();m.setMusicLevel(.2);
+test('returning from another app replaces a silent route automatically even if the old context reports running',async()=>{
+  const {manager:m,contexts,visibility,advance}=setup();m.setEnabled(true);await tick();m.setMusicLevel(.2);
   const old=m.getContext();m.playVoice({duration:4});const oldCall=old.sources.at(-1);
   visibility(false);assert.equal(oldCall.stopped,true);assert.equal(old.state,'running');
-  visibility(true);await tick();assert.equal(contexts.length,1,'foreground event alone is not a user gesture');
-  m.recover();assert.equal(old.state,'closed');assert.equal(contexts[1].resumeCalls,1,'Next Race tap unlocks immediately');
-  await tick();assert.equal(m.getSnapshot().status,'on');assert.equal(m.getSnapshot().musicLevel,.2);
+  visibility(true);assert.equal(contexts.length,2,'foreground recovery must not wait for the next game');
+  assert.equal(old.state,'closed');assert.equal(contexts[1].resumeCalls,1);assert.equal(m.getSnapshot().status,'restoring');
+  await advance(250);assert.equal(m.getSnapshot().status,'on');assert.equal(m.getSnapshot().musicLevel,.2);
   assert.ok(m.playVoice({duration:4}));assert.equal(contexts[1].sources.at(-1).connections[0],m.output('voice'));
   m.recover();assert.equal(contexts.length,2,'subsequent taps do not replace a healthy route');
 });
 test('pagehide without visibilitychange still recovers on the next visible tap; muted returns stay muted',async()=>{
-  const {manager:m,contexts}=setup();m.setEnabled(true);await tick();const old=m.getContext();
-  m.background();assert.equal(m.getSnapshot().status,'background');m.recover();await tick();
+  const {manager:m,contexts,advance}=setup();m.setEnabled(true);await tick();const old=m.getContext();
+  m.background();assert.equal(m.getSnapshot().status,'background');m.recover();await advance(250);
   assert.equal(old.state,'closed');assert.equal(m.getSnapshot().status,'on');
   m.setEnabled(false);m.background();m.recover();m.restart();assert.equal(contexts.length,2);assert.equal(m.getSnapshot().status,'off');
 });
 test('a fresh context reporting running is still resumed and primed in the start gesture',async()=>{
   const c=new Context();c.state='running';const {manager:m}=setup({create:()=>c});m.setEnabled(true);
   assert.equal(c.resumeCalls,1);assert.ok(c.sources.some(source=>source.startArgs));await tick();assert.equal(m.getSnapshot().status,'on');
+});
+
+test('a foreground resume that never settles becomes a usable retry instead of poisoning the next race',async()=>{
+  let made=0;const {manager:m,contexts,visibility,advance}=setup({create:()=>{const c=new Context();if(++made===2)c.resume=()=>{c.resumeCalls++;return new Promise(()=>{});};return c;}});
+  m.setEnabled(true);await tick();m.setMix('caller');visibility(false);visibility(true);
+  assert.equal(m.getSnapshot().status,'restoring');assert.equal(m.getSnapshot().running,false);
+  await advance(1500);assert.equal(m.getSnapshot().status,'interrupted');assert.equal(m.getSnapshot().enabled,true);
+  assert.equal(m.playVoice({duration:1}),null);
+  for(let i=0;i<3;i++)m.visibilityChanged();await advance(2000);assert.equal(contexts.length,2,'No automatic context churn');
+  m.recover();m.recover();m.restart();assert.equal(contexts.length,3,'Next-race handlers and capture listeners share one recovery');
+  await advance(250);assert.equal(m.getSnapshot().status,'on');assert.equal(m.getSnapshot().mix,'caller');assert.ok(m.playVoice({duration:3}));
+});
+
+test('a running context with a frozen audio clock never displays Sound on after foreground recovery',async()=>{
+  let made=0;const {manager:m,contexts,visibility,advance}=setup({create:()=>{const c=new Context();c.frozen=++made===2;return c;}});
+  m.setEnabled(true);await tick();visibility(false);visibility(true);await advance(1500);
+  assert.equal(contexts[1].state,'running');assert.equal(m.getSnapshot().status,'interrupted');assert.equal(m.getSnapshot().running,false);
+  m.toggle();assert.equal(m.getSnapshot().enabled,true);await advance(250);
+  assert.equal(contexts[1].state,'closed');assert.equal(m.getSnapshot().status,'on');
+});
+
+test('a visible OS interruption recovers even when no visibility event was delivered',async()=>{
+  const {manager:m,contexts,advance}=setup();m.setEnabled(true);await tick();const old=m.getContext();
+  old.transition('interrupted');await advance(250);
+  assert.equal(old.state,'closed');assert.equal(contexts.length,2);assert.equal(m.getSnapshot().status,'on');
+});
+
+test('duplicate foreground notifications and touch/click gestures cannot create competing recovery sessions',async()=>{
+  const {manager:m,contexts,visibility,advance}=setup();m.setEnabled(true);await tick();visibility(false);visibility(true);
+  m.visibilityChanged();m.visibilityChanged();assert.equal(contexts.length,2);
+  m.recover();m.recover();m.recover();assert.equal(contexts.length,3);
+  await advance(250);assert.equal(m.getSnapshot().status,'on');m.recover();assert.equal(contexts.length,3);
+  assert.equal(m.ownsContext(contexts[0]),false);assert.equal(m.ownsContext(contexts[1]),false);assert.equal(m.ownsContext(contexts[2]),true);
+});
+
+test('backgrounding or muting during recovery cancels old checks and cannot restart muted audio',async()=>{
+  const {manager:m,contexts,visibility,advance,jobs}=setup();m.setEnabled(true);await tick();visibility(false);visibility(true);
+  const replaced=m.getContext();visibility(false);await advance(2000);assert.equal(m.getSnapshot().status,'background');
+  visibility(true);replaced.transition('running');assert.equal(m.getSnapshot().status,'restoring');
+  m.setEnabled(false);await advance(2000);assert.equal(m.getSnapshot().status,'off');assert.equal(jobs.size,0);
+  const count=contexts.length;visibility(false);visibility(true);m.recover();await advance(2000);assert.equal(contexts.length,count);assert.equal(m.getSnapshot().enabled,false);
 });
