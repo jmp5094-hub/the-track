@@ -44,7 +44,7 @@ export function announceNamedWinner({audio,load,winner,onDone,visible=()=>!docum
     try{
       const decoded=await ctx.decodeAudioData(buffer.slice(0));
       if(ended)return;
-      if(!audio.ownsContext(ctx)){decoding=false;attempt();return;}
+      if(!audio.ownsContext(ctx)||now()>until)return;
       if(decoded.duration>12||decoded.duration<.2){done();return;}
       source=audio.playVoice(decoded,{interrupt:false,onEnded:done});
       if(source){cancel(timer);timer=schedule(done,(decoded.duration+.5)*1000);}

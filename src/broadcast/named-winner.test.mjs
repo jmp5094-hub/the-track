@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {announceNamedWinner,winnerRequest,winnerAnnouncementKey} from './named-winner.mjs';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-function setup({enabled=true,running=true,load=Promise.resolve([{bytes:new ArrayBuffer(8)}]),duration=7}={}){
+function setup({enabled=true,running=true,load=Promise.resolve([{bytes:new ArrayBuffer(8)}]),duration=7,decode}={}){
   let time=0,visible=true,done=0,source,play=0,stop=0,options,context;
   const jobs=new Map(),subscribers=new Set(),listeners=new Set();let id=0;
-  context={decodeAudioData:async()=>({duration})};
+  context={decodeAudioData:decode||(async()=>({duration}))};
   const state={enabled,running};
   const audio={getSnapshot:()=>state,getContext:()=>context,ownsContext:c=>c===context,
     subscribe(fn){subscribers.add(fn);return()=>subscribers.delete(fn);},
@@ -42,4 +42,8 @@ test('navigation cancels speech; recovered context stops a stale call and next r
 });
 test('temporarily recovering output may start within two seconds, with a bounded finish fallback',async()=>{
   const s=setup({running:false});await flush();assert.equal(s.stats().play,0);await s.advance(300);s.update({running:true});await flush();assert.equal(s.stats().play,1);await s.advance(7600);assert.equal(s.stats().done,1);
+});
+test('a decode that finishes after the deadline or on a retired context cannot play',async()=>{
+  let resolve;const late=setup({decode:()=>new Promise(r=>resolve=r)});await flush();await late.advance(2200);resolve({duration:5});await flush();assert.equal(late.stats().play,0);assert.equal(late.stats().done,1);
+  let finishOld;const changed=setup({decode:()=>new Promise(r=>finishOld=r)});await flush();changed.replaceContext();finishOld({duration:5});await flush();assert.equal(changed.stats().play,0);await changed.advance(200);assert.equal(changed.stats().play,1);changed.cancel();
 });
