@@ -1,6 +1,6 @@
 import {raceDistance,RACE_FORMATS,courseRules} from '../../functions/race-rules.mjs';
 import {planCommentary} from './commentary.mjs';
-import {raceTimeline,startsTieRound,openingSeconds} from '../../functions/race-timeline.mjs';
+import {raceTimeline,startsTieRound,openingSeconds,openingTiming} from '../../functions/race-timeline.mjs';
 import {finishStory} from './race-insight.mjs';
 // Presentation consumes settled engine history. It never rolls dice or changes results.
 export const SILKS = ['#00f5ff','#ff2d55','#ffd700','#97bd88','#bf5fff','#ff8c00'];
@@ -55,7 +55,7 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
   const tieActive=tieStart>0?(rolls[tieStart].active||SEATS.filter(id=>positions[tieStart-1][id]>=mainGoal||rolls.slice(tieStart).some(r=>r.moves?.some(m=>m.horse===id)))):[];
   if(tieStart>0&&!tieActive.length)return null;
   const historicalResult=positions.at(-1)[winner]<goalAt(rolls.length-1)||rolls.some(r=>r.positions.some(p=>p<(roundTrip&&r.phase!=='tiebreak'?homeSpace:0)||p>(r.phase==='tiebreak'?tieSpaces:raceSpaces)));
-  const opening=openingSeconds(history),launchAt=GO+opening;
+  const opening=openingSeconds(history),{launchAt}=openingTiming(opening);
   const starts=raceTimeline(history,rollInterval).starts.map(ms=>ms/1000);
   const end=starts.at(-1)+MOVE_END;
   const {cues,stories}=planCommentary({rolls,positions,cycle,starts,extendedTies:history.engineVersion>=4,goalAt,tieStart,tieActive,type,condition,version:history.engineVersion||1,voice,palette,finalOdds,timing:{FIRST_ROLL:starts[0],GO:launchAt,VOICE,MOVE_END,opening}});
@@ -169,6 +169,23 @@ export function raceMoment(frame,follow,condition='sunny'){
   return {kind:'quiet',horse:follow,title:`Root for ${follow+1}`,detail:frame.index<0?'Choose your runner below':'Every roll can change the lead'};
 }
 export function shotAt(frame,aspect,reduced=false){
+  const wide=fieldShotAt(frame,aspect);
+  if(!frame.opening||reduced||frame.steady||frame.time>=frame.launchAt)return wide;
+  // One continuous dolly, ending at the exact race camera before the gates open.
+  // Time-based easing has zero velocity/acceleration at both ends, at any FPS.
+  const travel=Math.min(2.5,frame.launchAt-.5),start=frame.launchAt-travel;
+  const t=clamp((frame.time-start)/travel),ease=t*t*t*(t*(t*6-15)+10);
+  const fit=Math.max(1,1.6/Math.max(.35,aspect)),x=frame.startX;
+  const close={from:[x+.3+9.5*fit,1.35+2*fit,3*fit],at:[x+.3,1.35,0],fov:42};
+  return {from:close.from.map((v,i)=>mix(v,wide.from[i],ease)),at:close.at.map((v,i)=>mix(v,wide.at[i],ease)),fov:mix(close.fov,wide.fov,ease)};
+}
+export function cameraBlend(frame,lastTime,reduced=false){
+  const delta=frame.sceneTime-lastTime;
+  // Never ease from an unrelated frame after a seek, tab return or first load.
+  if(reduced||lastTime==null||delta<0||delta>.25||frame.time<=frame.firstRollAt)return 1;
+  return 1-Math.exp(-Math.max(0,delta)*4);
+}
+function fieldShotAt(frame,aspect){
   if(frame.overview){
     // The host mirrors this view for the whole room. Fit every active runner,
     // including the last-place horse, without switching to a winner close-up.

@@ -36,7 +36,7 @@ for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditio
   const auction=privateAuctionState(room(),f.now());assert.equal(auction.phase,'complete');assert.equal(auction.pot,45);assert.equal(Object.keys(auction.owners).length,6);
   const guestView=privateRoomView(room(),users[1].uid,f.now());assert.equal(guestView.auction.owners[0].uid,undefined);assert.equal(guestView.members[users[0].username].bets,undefined);assert.equal(guestView.oddsView,undefined);
   await act(0,'start');const result=simulateV4(type,condition,room().seed);assert.equal(room().countdownSeconds,20);
-  assert.equal(room().openingSeconds,2.4);
+  assert.equal(room().openingSeconds,4);
   advance(20000+raceTimeline({...result,openingSeconds:room().openingSeconds}).duration-1);await assert.rejects(()=>act(1,'settle'),/running/);advance(1);
   await act(1,'settle');const final=room();assert.equal(final.winner,result.winner);
   for(let id=0;id<6;id++){const ticket=final.memberResults[users[id].username];assert.equal(ticket.betPayout,6);assert.equal(ticket.auctionSpent,5+id);assert.equal(ticket.ownedHorseId,id);assert.equal(ticket.ownerPayout,id===result.winner?45:0);assert.equal(ticket.payout,id===result.winner?51:6);}

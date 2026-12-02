@@ -34,3 +34,9 @@ test('caller-only retains they are off while suppressing effects; refreshed audi
  const s=setup();s.watch();await s.tick(-10);s.restart();await s.tick(-5);s.mix('caller');await s.tick(.12);await s.tick(3.08);
  assert.deepEqual(s.calls.map(c=>c.kind),['off']);assert.equal(s.loads.filter(f=>f==='announcer').length,2);
 });
+test('extended gate opening preserves the bugle, gun and complete off call at the new release time',async()=>{
+ const s=setup(),release=s.watch('extended',true,4);await s.tick(-10);await s.tick(.11);await s.tick(1.69);assert.equal(s.calls.length,0);
+ await s.tick(1.71);assert.deepEqual(s.calls.map(c=>c.kind),['start-bugle']);release();s.watch('extended',true,4);s.flush();assert.equal(s.calls[0].stopped,false);
+ await s.tick(3.05);assert.equal(s.calls.length,1);await s.tick(4.61);await s.tick(4.65);assert.deepEqual(s.calls.map(c=>c.kind),['start-bugle','starter-shot','off']);
+ assert.equal(s.calls[2].options.duration,1.05);await s.tick(5.3);await s.tick(6.2);assert.equal(s.calls.length,3);
+});

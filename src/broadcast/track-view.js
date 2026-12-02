@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { buildArena } from './arena';
 import { loadRacehorse, makeRacehorseFactory,preloadRacehorse } from './racehorse';
 import { dirtTexture, letterTexture, shadowTexture } from './textures';
-import { shotAt } from './playback.mjs';
+import { shotAt,cameraBlend } from './playback.mjs';
 import {raceTheme} from '../../functions/race-theme.mjs';
 export const preloadTrackView=preloadRacehorse;
 
@@ -35,14 +35,16 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
-  let initialized=false;
-  const look=new THREE.Vector3();
+  let lastTime;
+  const look=new THREE.Vector3(),target=new THREE.Vector3(),aim=new THREE.Vector3();
+  // Compile the horse/gate materials behind the loading screen, not mid-dolly.
+  try{await renderer.compileAsync(scene,camera);}catch(error){dispose();throw error;}
   function draw(frame) {
     if (container.dataset.contextLost) return;
     const shot = shotAt(frame,camera.aspect,reduced.matches);
-    const target=new THREE.Vector3(...shot.from),aim=new THREE.Vector3(...shot.at);
-    const amount=!initialized||reduced.matches?1:.12;
-    camera.position.lerp(target,amount);look.lerp(aim,amount);camera.lookAt(look);initialized=true;
+    target.set(...shot.from);aim.set(...shot.at);
+    const amount=cameraBlend(frame,lastTime,reduced.matches);lastTime=frame.sceneTime;
+    camera.position.lerp(target,amount);look.lerp(aim,amount);camera.lookAt(look);
     camera.fov = shot.fov;
     camera.updateProjectionMatrix();
     arena.pose({...frame,time:frame.sceneTime},true,reduced.matches);

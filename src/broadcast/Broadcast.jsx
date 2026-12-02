@@ -3,7 +3,7 @@ import {appearanceKey} from './horse-appearance.mjs';
 import {prepareNamedWinners} from './named-winner.mjs';
 import {LivePrivateBets} from '../site/LivePrivateBets';
 import tieVoice from './voice-tie.json';
-import {startsTieRound,openingSeconds} from '../../functions/race-timeline.mjs';
+import {startsTieRound,openingSeconds,openingTiming} from '../../functions/race-timeline.mjs';
 import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {buildPlayback,describeRoll,rootingHint,LAND,MOVE,MOVE_END,PIPS,SILKS,HURDLE_SPACE} from './playback.mjs';
 import voice from './voice.json';
@@ -153,7 +153,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   useEffect(()=>{
     if(!playback)return;
     let timer,lastTimestamp,lastPaint='',lastCue='',lastRoll=-2,lastMove=-2,lastStep=-2,lastLanding=-2,lastCrowd=-2,lastFrameKey='',lastVersion=-1;
-    let replayTime=0,nextDraw=0,finished=false,started=false,bugled=false,atWire=false,slowFrames=0;
+    let replayTime=0,finished=false,started=false,bugled=false,atWire=false,slowFrames=0;
     const draw=timestamp=>{
       const s=settings.current,control=controlRef?.current;
       const speed=replay?(control?.speed??speedRef?.current??1):1;
@@ -172,9 +172,10 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       audio.current.mix?.sync(frame,{enabled:sound,paused,mix:s.audioMix},speed);
       if(!sound)stopVoice();
       if(!withEffects)stopRaceEffects(ctx);
-      if(replay&&frame.opening&&!bugled&&elapsed>=.1){
-        if(elapsed>=2.7||!s.soundOn||paused||document.visibilityState==='hidden')bugled=true;
-        else if(withEffects)bugled=Boolean(audio.current.mix?.effect('bugle',{speed,offset:Math.max(0,elapsed-.1)}));
+      const {bugleAt}=openingTiming(frame.opening);
+      if(replay&&frame.opening&&!bugled&&elapsed>=bugleAt){
+        if(elapsed>=bugleAt+2.6||!s.soundOn||paused||document.visibilityState==='hidden')bugled=true;
+        else if(withEffects)bugled=Boolean(audio.current.mix?.effect('bugle',{speed,offset:Math.max(0,elapsed-bugleAt)}));
       }
       if((replay||!frame.opening)&&frame.launched&&!started){started=true;if(withEffects&&elapsed<frame.launchAt+.25){if(!frame.opening||!audio.current.mix?.effect('starter',{speed}))playRaceEffect(ctx,'gate');}}
       if(frame.index>=0&&frame.index!==lastRoll){lastRoll=frame.index;if(withEffects&&frame.into<.2&&!audio.current.mix?.effect('rattle',{speed}))playRaceEffect(ctx,'rattle');}
@@ -215,10 +216,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       const contextLost=container.current?.dataset.contextLost==='true';
       const ui=[frame.countdown,frame.index,faceTick,frame.revealed,frame.exact.join(','),frame.progress.map(p=>p.toFixed(1)).join(','),frame.tiePending,frame.rollOffIn,frame.done,frame.shot,cueTag,frame.follow,contextLost,paused].join('|');
       if(ui!==lastPaint){lastPaint=ui;setDisplay({...frame,dice,contextLost,paused});}
-      if(timestamp>=nextDraw){
-        try{if(view.current){view.current.draw(frame);if(!viewPresented.current){viewPresented.current=true;setViewStatus('ready');}}}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
-        nextDraw=timestamp+30;
-      }
+      try{if(view.current){view.current.draw(frame);if(!viewPresented.current){viewPresented.current=true;setViewStatus('ready');}}}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
       if(document.visibilityState==='visible'&&delta>.085&&delta<.5&&view.current)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
       if(slowFrames>40){setViewMode('board');setViewStatus('fallback');slowFrames=0;}
       const key=frame.index+':'+frame.settled+':'+frame.done+':'+version;
