@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, mix, smooth, GO, SILKS } from './playback.mjs';
 import {christmasHat} from './christmas';
 import {horseAppearances,coatMark} from './horse-appearance.mjs';
+import {createSecondaryMotion} from './horse-motion.mjs';
 const MODEL_SCALE = .895;
 
 function gaitTime(time, id, progress, duration) {
@@ -61,12 +62,23 @@ export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic',appe
     const number = new T.CanvasTexture(letterCanvas(String(id + 1), SILKS[id], id === 1 || id === 2 ? '#211b17' : '#fff0d6', 128, 128, SILKS[id]));
     number.colorSpace = T.SRGBColorSpace;
     number.flipY = false;
+    const hairTime={value:0},hairEnergy={value:0};
     model.traverse(mesh => {
       if (!mesh.isMesh) return;
       if (mesh.isSkinnedMesh) mesh.frustumCulled = false;
       const material = mesh.material;
       if (material.name === 'Coat'||material.name==='Hair') {
         mesh.geometry = recolor(mesh.geometry,appearances[id],material.name==='Hair');
+        mesh.material=material.clone();mesh.material.roughness=material.name==='Hair'?.87:.72;
+        if(material.name==='Hair'){
+          // Tiny mane flutter in the vertex shader; no per-frame mesh rebuild.
+          mesh.material.onBeforeCompile=shader=>{
+            shader.uniforms.hairTime=hairTime;shader.uniforms.hairEnergy=hairEnergy;
+            shader.vertexShader='uniform float hairTime; uniform float hairEnergy;\n'+shader.vertexShader;
+            shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfloat maneMask = smoothstep(0.1, 0.6, position.z) * smoothstep(1.35, 1.7, position.y);\ntransformed.x += sin(hairTime * 11.0 + position.z * 12.0 + position.y * 5.0) * maneMask * hairEnergy * 0.018;');
+          };
+          mesh.material.customProgramCacheKey=()=> 'track-mane-v1';
+        }
       } else if (material.name === 'Cloth_Blue') {
         mesh.material = material.clone();
         mesh.material.color.set(SILKS[id]);
@@ -78,24 +90,38 @@ export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic',appe
     });
     if(theme==='christmas')model.getObjectByName('Head')?.add(christmasHat(T,id%2===1));
     const spine = model.getObjectByName('Spine');
+    const head=model.getObjectByName('Head');
+    const tails=['Tail1','Tail2','Tail3','Tail4'].map(name=>model.getObjectByName(name));
+    const ears=['Ear_L','Ear_R'].map(name=>model.getObjectByName(name));
+    const secondary=createSecondaryMotion(tails,ears,id);
+    const hoofBones=['Front_Hoof_L','Front_Hoof_R','Hind_Hoof_L','Hind_Hoof_R'].map(name=>model.getObjectByName(name));
+    const hoofPoints=hoofBones.map(()=>new T.Vector3());
     const mixer = new T.AnimationMixer(model);
     const gallop = mixer.clipAction(asset.gallop).play();
     const idle = mixer.clipAction(asset.idle).play();
     const seat = new T.Vector3();
-    function sample(time, progress, rider, launched) {
-      const blend = launched ? 1 : 0;
+    function sample(time, progress, rider, launched,detail={}) {
+      const blend = detail.blend??(launched?1:0),reduced=Boolean(detail.reduced);
       idle.setEffectiveWeight(1-blend);
       gallop.setEffectiveWeight(blend);
-      const moment = launched ? gaitTime(time, id, progress, asset.gallop.duration) : time*.85+id*.19;
-      mixer.setTime(moment);
+      const moment=gaitTime(time,id,progress,asset.gallop.duration);
+      secondary.reset();
+      idle.time=(time*.85+id*.19)%asset.idle.duration;gallop.time=moment;mixer.update(0);
+      secondary.apply(time,blend,reduced);
+      hairTime.value=time+id*.7;hairEnergy.value=reduced?0:.12+blend*.88;
       model.updateWorldMatrix(true, true);
       if(spine){
         spine.getWorldPosition(seat);
         model.parent.worldToLocal(seat);
         rider.position.set(seat.x + .033, seat.y + .276, seat.z);
       }
-      return launched?moment/asset.gallop.duration:0;
+      return moment/asset.gallop.duration;
     }
-    return { model, sample };
+    function feet(){
+      hoofBones.forEach((bone,i)=>{if(bone)hoofPoints[i].set(0,-.14,.04).applyMatrix4(bone.matrixWorld);});
+      return hoofPoints;
+    }
+    function bitPoint(side,target){return head?target.set(-side*.075,-.19,.16).applyMatrix4(head.matrixWorld):target.set(1.2,1.6,side*.12);}
+    return { model, sample,feet,bitPoint };
   };
 }

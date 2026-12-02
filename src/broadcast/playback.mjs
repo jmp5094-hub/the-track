@@ -98,6 +98,7 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
     const moving=progress.map((p,id)=>Boolean(source&&into>=MOVE&&into<MOVE_END&&target[id]!==previous[id]));
     const surge=moving.map((yes,id)=>yes?Math.sin(Math.PI*amount)*Math.min(1,Math.abs((target[id]??0)-previous[id])):0);
     const revealed=Boolean(source&&into>=LAND);
+    const advancing=SEATS.map(id=>Boolean(revealed&&active.includes(id)&&target[id]!==previous[id]));
     const matched=SEATS.map(id=>Boolean(revealed&&active.includes(id)&&source.moves?.some(m=>m.horse===id)));
     const waiting=SEATS.map(id=>type==='hurdle'&&!tiebreak&&exact[id]===HURDLE_WAIT&&!(revealed&&jumping[id]));
     const nextLeaders=source?leadersOf(target,active):leaders;
@@ -110,7 +111,7 @@ export function buildPlayback(history,rollInterval,raceSpaces,tieSpaces,voice={}
     const lastRoll=lastIndex>=0?rolls[lastIndex]:null;
     const cue=cues.findLast(c=>c.time<=time&&time<c.time+c.duration);
     return {time,sceneTime:time,index,into,rolling:Boolean(source&&into<LAND),revealed,
-      roll:revealed?source:null,lastRoll,lastIndex,previous,exact,progress,world,surge,moving,matched,waiting,
+      roll:revealed?source:null,lastRoll,lastIndex,previous,exact,progress,world,surge,moving,advancing,matched,waiting,
       active,leaders,goal,tiebreak,tiePending,tieActive:roundActive,tieRound:source?.tieRound||0,rollOffIn:tiePending?Math.max(0,Math.ceil(starts[index+1]-time)):0,shot,leadChange,settled,tieSpaces,reaction:settled?stories[index]?.reaction:null,
       type,condition,roundTrip:homeFinish,directions,jumps,jumping:jumping.map(yes=>revealed&&yes),hurdleX:worldAt(HURDLE_SPACE,goal),physical,historicalResult,formatLabel:RACE_FORMATS[type],finishX:homeFinish?homeSpace*SPACE:TRACK_FINISH,startX:homeFinish?-SPACE/2:worldAt(0,goal),
       boardEndX:homeFinish?raceSpaces*SPACE:TRACK_FINISH+SPACE,

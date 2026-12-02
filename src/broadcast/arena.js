@@ -1,6 +1,10 @@
 import { clamp, lane, smooth, SILKS, GO, SPACE, LEADER_START, COURSE_MIN, COURSE_MAX, TRACK_FINISH } from './playback.mjs';
 import {decorateChristmasArena} from './christmas';
 import {jockeyMotion} from './jockey-motion.mjs';
+import {horseMotion} from './horse-motion.mjs';
+import {createTrackSurface} from './track-surface';
+import {createTracksideLife} from './trackside-life';
+import {snowTrackTexture} from './textures';
 
 export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, horseRig,theme='classic' }) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -32,11 +36,11 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
 
   scene.background = new T.Color('#252730');
   scene.fog = new T.FogExp2('#3a3839',.003);
-  const sky=new T.HemisphereLight('#ffedcc','#6f5146',2.08);scene.add(sky);
-  const warm = new T.DirectionalLight('#ffd29a',2.35); warm.position.set(9,13,12); scene.add(warm);
-  const rim = new T.DirectionalLight('#ccdef1',1.7); rim.position.set(-8,5,-10); scene.add(rim);
+  const sky=new T.HemisphereLight('#fff0db','#665248',1.72);scene.add(sky);
+  const warm = new T.DirectionalLight('#ffdbac',2.7); warm.position.set(9,13,12); scene.add(warm);
+  const rim = new T.DirectionalLight('#d1e1e8',1.45); rim.position.set(-8,5,-10); scene.add(rim);
 
-  const dirt = tex(dirtCanvas); dirt.wrapS = dirt.wrapT = T.RepeatWrapping; dirt.repeat.set(20,3); dirt.anisotropy = 6;
+  const dirt = tex(theme==='christmas'?snowTrackTexture(dirtCanvas):dirtCanvas); dirt.wrapS = dirt.wrapT = T.RepeatWrapping; dirt.repeat.set(20,3); dirt.anisotropy = 6;
   const length=COURSE_MAX-COURSE_MIN, middle=(COURSE_MAX+COURSE_MIN)/2;
   const ground=standard('#e0b294',{map:dirt,roughness:1});
   block(scene,ground,middle,-.11,0,length,.21,15.4);
@@ -45,7 +49,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
   const glass = standard('#3a4652',{emissive:'#705037',emissiveIntensity:.37,roughness:.52});
   const floor = standard('#514139',{roughness:.94});
   // The board never drifts: one line per logical space, six fixed lanes.
-  const chalk=standard('#e4d9bd',{transparent:true,opacity:.55,roughness:1});
+  const chalk=standard(theme==='christmas'?'#848779':'#e4d9bd',{transparent:true,opacity:.55,roughness:1});
   const laneLines=Array.from({length:7},(_,i)=>block(scene,chalk,39,.025,(i-3)*1.56,78,.025,.035));
   const homeCells=new T.Group();scene.add(homeCells);
   for(let i=0;i<=6;i++)block(homeCells,chalk,-6,.025,(i-3)*1.56,12,.025,.035);
@@ -109,7 +113,9 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
       dummy.position.y+=.3;dummy.scale.set(.105,.12,.1);dummy.updateMatrix();heads.setMatrixAt(i,dummy.matrix);
       heads.setColorAt(i,new T.Color(['#c59a78','#92694f','#61483b','#b38567'][i%4]));
     }
-    fans.instanceMatrix.needsUpdate=true;fans.computeBoundingSphere();heads.computeBoundingSphere();scene.add(fans,heads);crowdSections.push({fans,heads,seats});
+    const arms=new T.InstancedMesh(crowdGeo,crowdMat,Math.ceil(counts/5)*2);arms.instanceMatrix.setUsage(T.DynamicDrawUsage);arms.frustumCulled=false;
+    for(let i=0;i<arms.count;i++)arms.setColorAt(i,new T.Color(clothes[(Math.floor(i/2)*5*17+Math.floor(Math.floor(i/2)*5/7))%clothes.length]));
+    fans.instanceMatrix.needsUpdate=true;fans.computeBoundingSphere();heads.computeBoundingSphere();scene.add(fans,heads,arms);crowdSections.push({fans,heads,arms,seats});
   }
   // A handful of low-poly cloth flags and instanced spectators keep the grandstand alive.
   const flags=[];
@@ -189,7 +195,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
   }
 
   const christmas=theme==='christmas'?decorateChristmasArena(T,scene,{minimum:COURSE_MIN,maximum:COURSE_MAX,gateGroup,finishGroup,gateX:doorX,finishX:TRACK_FINISH}):null;
-  const shadowMat = new T.MeshBasicMaterial({map:tex(shadowCanvas),transparent:true,opacity:.72,depthWrite:false});
+  const shadowTexture=tex(shadowCanvas);
   const boots = standard('#272523',{roughness:.65});
   const pants = standard('#e6decd',{roughness:.92});
   const leather = standard('#292421',{roughness:.72});
@@ -199,8 +205,9 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
 
   function runner(id) {
     const root = new T.Group(); scene.add(root);
-    const rig = horseRig(id); root.add(rig.model);
-    const jockey = new T.Group(); jockey.position.set(-.095,1.52,0); root.add(jockey);
+    const motion=new T.Group();motion.name='HorseMotion';root.add(motion);
+    const rig = horseRig(id); motion.add(rig.model);
+    const jockey = new T.Group(); jockey.position.set(-.095,1.52,0); motion.add(jockey);
     const torso=new T.Group();torso.name='jockey-torso';jockey.add(torso);
     const arms=[];
     const suit = standard(SILKS[id],{roughness:.91});
@@ -226,37 +233,53 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
       join(lower,suit,V(0,0,0),grip.clone().sub(elbow),.049,.045);
       join(lower,piping,V(.48,.207,side*.162).sub(elbow),V(.506,.207,side*.161).sub(elbow),.05,.053,geo.tube);
       ball(lower,leather,.559-elbow.x,.205-elbow.y,side*.154-elbow.z,.052,.029,.034);
-      arms.push({upper,lower});
+      arms.push({upper,lower,grip:V(.559-elbow.x,.205-elbow.y,side*.154-elbow.z),side});
     }
-    const shadow = shape(root,geo.plane,shadowMat,-.16,.026,0,3.7,1.44,1);shadow.rotation.x = -Math.PI/2;
+    const reinGeometry=new T.BufferGeometry(),reinPositions=new Float32Array(2*10*2*3);
+    reinGeometry.setAttribute('position',new T.BufferAttribute(reinPositions,3).setUsage(T.DynamicDrawUsage));
+    const reins=new T.LineSegments(reinGeometry,new T.LineBasicMaterial({color:'#3c3025',transparent:true,opacity:.8}));reins.name='MovingReins';reins.frustumCulled=false;root.add(reins);
+    const hand=V(0,0,0),bit=V(0,0,0),toLocal=new T.Matrix4();
+    function poseReins(energy){
+      jockey.updateWorldMatrix(true,true);toLocal.copy(root.matrixWorld).invert();let at=0;
+      for(const arm of arms){
+        hand.copy(arm.grip).applyMatrix4(arm.lower.matrixWorld).applyMatrix4(toLocal);rig.bitPoint(arm.side,bit).applyMatrix4(toLocal);
+        for(let segment=0;segment<10;segment++)for(const step of[segment,segment+1]){
+          const t=step/10;reinPositions[at++]=hand.x+(bit.x-hand.x)*t;reinPositions[at++]=hand.y+(bit.y-hand.y)*t-Math.sin(t*Math.PI)*(.085-.045*energy);reinPositions[at++]=hand.z+(bit.z-hand.z)*t;
+        }
+      }
+      reinGeometry.attributes.position.needsUpdate=true;reins.visible=root.visible;
+    }
     const pin=new T.Sprite(new T.SpriteMaterial({map:paint(String(id+1),SILKS[id],'#162019',96,96),depthTest:false}));
     pin.position.set(0,3.03,0);pin.scale.set(.65,.65,1);root.add(pin);
     const followRing=new T.Mesh(new T.RingGeometry(.68,.82,40),simple('#fff0c8',{side:T.DoubleSide,transparent:true}));
     followRing.rotation.x=-Math.PI/2;followRing.position.set(-.05,.05,0);followRing.scale.set(1.7,1,1);root.add(followRing);
-    return {root,jockey,torso,arms,rig,shadow,pin,followRing};
+    return {root,motion,jockey,torso,arms,rig,pin,followRing,poseReins};
   }
 
   const horses = Array.from({length:6},(_,id)=>runner(id));
-  const maxDust = 150;
-  const dustPositions = new Float32Array(maxDust*3);
-  const dustGeo = new T.BufferGeometry();dustGeo.setAttribute('position',new T.BufferAttribute(dustPositions,3).setUsage(T.DynamicDrawUsage));
-  const dust = new T.Points(dustGeo,new T.PointsMaterial({map:tex(shadowCanvas),color:'#b78565',size:.21,transparent:true,opacity:.29,depthWrite:false,alphaTest:.023}));
-  dust.frustumCulled = false;scene.add(dust);
+  const surface=createTrackSurface(T,scene,shadowTexture,theme),trackside=createTracksideLife(T,scene);
   function pose(frame, live, reduced) {
     const elapsed = frame.time;
     christmas?.update(elapsed,reduced);
-    const standing=frame.goal-Math.max(...frame.active.map(id=>frame.exact[id]))<=3||frame.done;
-    const atmosphereTick=reduced?(standing?1:0):Math.floor(elapsed*12);
+    const pressure=smooth(clamp((3.5-(frame.goal-Math.max(...frame.active.map(id=>frame.progress[id]))))/2));
+    const atmosphereTick=reduced?frame.index:Math.floor(elapsed*20);
     if(atmosphereTick!==lastAtmosphere){
       lastAtmosphere=atmosphereTick;
-      for(const {fans,heads,seats} of crowdSections){
+      const leader=frame.world[frame.leaders[0]];
+      for(const {fans,heads,arms,seats} of crowdSections){
+        let armIndex=0;
         seats.forEach((seat,i)=>{
-          const rise=standing?.2+(reduced?0:.025*Math.sin(elapsed*3+i*1.7)):0;
+          const passing=frame.index>=0?smooth(clamp(1-Math.abs(seat.x-leader)/14))*(i%3===0?.75:.25):0;
+          const cheer=Math.max(pressure,passing),rise=reduced?0:cheer*(.18+.018*Math.sin(elapsed*3+i*1.7));
           const lean=reduced?0:.025*Math.sin(elapsed*1.1+i*2.3);
-          dummy.position.set(seat.x+lean,seat.y+rise,seat.z);dummy.scale.set(seat.width,standing?.36:.25,.14);dummy.updateMatrix();fans.setMatrixAt(i,dummy.matrix);
-          dummy.position.y+=standing?.42:.3;dummy.scale.set(.105,.12,.1);dummy.updateMatrix();heads.setMatrixAt(i,dummy.matrix);
+          dummy.rotation.set(0,0,0);dummy.position.set(seat.x+lean,seat.y+rise,seat.z);dummy.scale.set(seat.width,.25+cheer*.11,.14);dummy.updateMatrix();fans.setMatrixAt(i,dummy.matrix);
+          dummy.position.y+=.3+cheer*.12;dummy.scale.set(.105,.12,.1);dummy.updateMatrix();heads.setMatrixAt(i,dummy.matrix);
+          if(i%5===0)for(const side of[-1,1]){
+            const angle=side*(.15+(reduced?0:cheer*(1.8+.28*Math.sin(elapsed*3+i*.7))));
+            dummy.rotation.z=angle;dummy.position.set(seat.x+lean+side*.17+Math.sin(angle)*.13,seat.y+rise+.12-Math.cos(angle)*.13,seat.z+.02);dummy.scale.set(.043,.16,.045);dummy.updateMatrix();arms.setMatrixAt(armIndex++,dummy.matrix);
+          }
         });
-        fans.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;
+        fans.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;arms.instanceMatrix.needsUpdate=true;
       }
       for(const {fabric,phase} of flags){
         const positions=fabric.attributes.position;
@@ -284,9 +307,9 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
       scene.background.set(weather==='sunny'?(christmas?'#344b58':'#252730'):weather==='rain'?'#263a3e':'#616c67');
       scene.fog.color.set(weather==='fog'?'#89938a':weather==='rain'?'#40575a':'#3a3839');
       scene.fog.density=weather==='fog'?.013:weather==='rain'?.006:.003;
-      ground.color.set(weather==='rain'?'#877365':christmas?'#c9b9a6':'#e0b294');ground.roughness=weather==='rain'?.48:1;
+      ground.color.set(weather==='rain'?'#877365':christmas?'#d5dedf':'#e0b294');ground.roughness=weather==='rain'?.48:1;
       puddles.visible=weather==='rain';
-      warm.intensity=weather==='sunny'?2.35:1.2;sky.intensity=weather==='fog'?2.4:2.08;
+      warm.intensity=weather==='sunny'?2.7:1.2;sky.intensity=weather==='fog'?2.15:1.72;rim.intensity=weather==='sunny'?1.45:1.1;
     }
     rainfall.visible=weather==='rain'&&!reduced;
     if(rainfall.visible){for(let i=0;i<240;i++){const n=i*6,x=COURSE_MIN+(i*17.31)%100,y=12-((elapsed*9+i*.71)%12),z=-8+(i*7.37)%16;rainPositions.set([x,y,z,x-.12,y-.65,z],n);}rainGeometry.attributes.position.needsUpdate=true;}
@@ -299,27 +322,19 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
       animal.followRing.visible=frame.follow===i||matched;
       animal.followRing.material.opacity=frame.follow===i?1:.7;
       // Ground markers stay on the course when the horse is airborne.
-      animal.shadow.position.y=.026-jump;
       animal.followRing.position.y=.05-jump;
       animal.pin.scale.setScalar(frame.follow===i ? .96 : matched ? .87 : .65);
       animal.root.position.set(frame.world[i],.015+jump,lane(i));
       animal.root.rotation.y = (frame.directions?.[i]<0?Math.PI:0)+Math.sin(elapsed*1.45+i)*.014;
-      const phase=animal.rig.sample(elapsed,frame.progress[i],animal.jockey,Boolean(frame.moving?.[i])&&!reduced);
+      const gait=horseMotion(frame,i,reduced);animal.motion.position.y=gait.lower;animal.motion.rotation.z=gait.pitch;
+      const phase=animal.rig.sample(elapsed,frame.progress[i],animal.jockey,Boolean(frame.moving?.[i])&&!reduced,{blend:gait.blend,reduced});
       const riding=jockeyMotion(frame,i,phase,reduced);
       animal.torso.rotation.z=riding.lean;
       for(const arm of animal.arms){arm.upper.rotation.z=riding.shoulder;arm.lower.rotation.z=riding.elbow;}
+      animal.poseReins(riding.effort);
     });
-    dust.material.opacity=weather==='rain'?.12:.29;
-    const groundMoving=frame.active.filter(id=>frame.moving?.[id]&&!frame.jumping?.[id]);
-    dust.visible = live && groundMoving.length>0 && !reduced;
-    if(dust.visible) for(let i=0;i<maxDust;i++) {
-      const id = groundMoving[i%groundMoving.length], seed = i*1.17 + id*.9, life = (elapsed*(1.55+(i%9)*.09)+seed)%1, energy=frame.surge[id];
-      const n=i*3;
-      dustPositions[n] = frame.world[id] - (frame.directions?.[id]||1)*(.8 + life*(3.55+energy) + (i%5)*.08);
-      dustPositions[n+1] = .09 + Math.sin(life*Math.PI)*(.14+(i%11)*.033+energy*.13);
-      dustPositions[n+2] = lane(id)+Math.sin(seed*17)*life*.66;
-    }
-    if(dust.visible) dustGeo.attributes.position.needsUpdate=true;
+    surface.update(frame,horses,horses.map(animal=>animal.rig.feet()),reduced||!live);
+    trackside.update(frame,reduced);
   }
-  return {pose, horses};
+  return {pose,horses,surface,trackside};
 }

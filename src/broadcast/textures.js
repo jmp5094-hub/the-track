@@ -21,6 +21,18 @@ export function dirtTexture() {
     }
   });
 }
+export function snowTrackTexture(base){
+  return makeCanvas(base.width,base.height,(ctx,w,h)=>{
+    ctx.drawImage(base,0,0);const image=ctx.getImageData(0,0,w,h),pixels=image.data;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const grain=Math.sin(x*142.52+y*271.31)*47528.73,noise=grain-Math.floor(grain);
+      const cover=.82+.022*Math.sin(x*.037+y*.021)+.018*Math.cos(y*.057-x*.013)+noise*.025;
+      const at=(y*w+x)*4;
+      for(let c=0;c<3;c++)pixels[at+c]=pixels[at+c]*(1-cover)+([213,225,230][c]+noise*8)*cover;
+    }
+    ctx.putImageData(image,0,0);
+  });
+}
 export function letterTexture(label,bg,color,w,h,border){
   return makeCanvas(w,h,ctx=>{
     ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);ctx.strokeStyle=border;ctx.lineWidth=4;ctx.strokeRect(5,5,w-10,h-10);
