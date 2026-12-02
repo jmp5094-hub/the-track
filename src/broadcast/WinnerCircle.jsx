@@ -3,22 +3,26 @@ import {horseLabel} from '../data/horse-label.mjs';
 import {raceTheme} from '../../functions/race-theme.mjs';
 import {SILKS} from './playback.mjs';
 import {ThemeBadge} from '../site/RaceTheme';
+import {appearanceKey} from './horse-appearance.mjs';
+import {useNamedWinner} from './useNamedWinner';
 import './winner-circle.css';
 
-export function WinnerCircle({winner,name,raceName,owner,theme,children,label='Race winner',compact=false}){
+export function WinnerCircle({winner,name,raceName,owner,theme,race,announce=false,demo=false,onAnnouncementDone,children,label='Race winner',compact=false}){
   const stage=useRef(null),valid=Number.isInteger(winner)&&winner>=0&&winner<SILKS.length;
   const selectedTheme=raceTheme(theme);
+  const appearanceSeed=appearanceKey(race);
+  useNamedWinner({race,winner,enabled:announce,demo,onDone:onAnnouncementDone});
   useEffect(()=>{
     if(!valid)return;
     const controller=new AbortController(),container=stage.current;
     let view;
     import('./winner-view').then(async({createWinnerView})=>{
       if(controller.signal.aborted)return;
-      view=await createWinnerView(container,{winner,theme:selectedTheme,signal:controller.signal});
+      view=await createWinnerView(container,{winner,theme:selectedTheme,appearanceSeed,signal:controller.signal});
       if(controller.signal.aborted)view?.dispose();
     }).catch(()=>{/* The numbered result remains available without WebGL. */});
     return()=>{controller.abort();view?.dispose();};
-  },[winner,valid,selectedTheme]);
+  },[winner,valid,selectedTheme,appearanceSeed]);
 
   if(!valid)return <section className="winner-circle is-pending" aria-label={label}><p>Confirming the race result…</p></section>;
   return <section className={'winner-circle'+(compact?' is-compact':'')} style={{'--winner-silk':SILKS[winner]}} aria-label={label} data-race-theme={selectedTheme}>

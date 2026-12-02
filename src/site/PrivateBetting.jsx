@@ -37,7 +37,7 @@ export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false,com
 export function PrivateCelebration({race,result,display=false}){
   const won=!display&&Number(result?.payout)>0,winner=race.winner;
   if(display&&race.isHost===true)return <PrivateFinishShow key={race.code||race.id||race.name+'-'+winner} race={race}/>;
-  return <WinnerCircle winner={winner} name={race.horses?.[winner]} raceName={race.name} theme={race.theme} compact={!display}
+  return <WinnerCircle race={race} announce={race.isHost===true} winner={winner} name={race.horses?.[winner]} raceName={race.name} theme={race.theme} compact={!display}
     owner={race.entryMode==='auction'?race.auction?.owners?.[winner]?.username:undefined}
     label={won?'Your winning celebration':'Race winner'}>
     {won&&<><p><strong>Your ticket won!</strong></p><p>Your prize <strong>{amount(result.payout)}</strong></p><small>Show your winning ticket to the host below.</small></>}

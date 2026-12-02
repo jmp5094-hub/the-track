@@ -4,9 +4,8 @@ import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, mix, smooth, GO, SILKS } from './playback.mjs';
 import {christmasHat} from './christmas';
+import {horseAppearances,coatMark} from './horse-appearance.mjs';
 const MODEL_SCALE = .895;
-const COAT_TONES = [null, '#b7b1a4', null, '#a34d2b', '#241b19', '#695043'];
-const COAT_MIX = [0, .77, 0, .39, .73, .48];
 
 function gaitTime(time, id, progress, duration) {
   return (time * (.79 + id * .014) + progress * .033 + id * duration * .21) % duration;
@@ -27,26 +26,28 @@ export async function loadRacehorse() {
   return { model: gltf.scene, gallop, idle };
 }
 
-export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic') {
-  function recolor(geometry, id) {
+export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic',appearanceSeed='the-track') {
+  const appearances=horseAppearances(appearanceSeed);
+  function recolor(geometry, profile, hair=false) {
     const source = geometry.getAttribute('color');
-    if (!source || !COAT_MIX[id]) return geometry;
+    if (!source) return geometry;
     const result = new T.BufferGeometry();
     result.setIndex(geometry.index);
     Object.entries(geometry.attributes).forEach(([name, value]) => result.setAttribute(name, value));
     result.groups = geometry.groups.map(group => ({ ...group }));
     result.boundingBox = geometry.boundingBox;
     result.boundingSphere = geometry.boundingSphere;
-    const target = new T.Color(COAT_TONES[id]);
+    const target = new T.Color(hair?profile.mane:profile.body),ivory=new T.Color('#eee6d5'),spot=new T.Color('#3b3029');
+    const positions=geometry.getAttribute('position');
     const rgb = new Float32Array(source.count * 3);
     for (let i = 0; i < source.count; i++) {
       const r = source.getX(i), g = source.getY(i), b = source.getZ(i);
       const luma = .2126 * r + .7152 * g + .0722 * b;
-      const tint = COAT_MIX[id] * (1 - clamp((luma - .43) / .34));
-      const shade = clamp(.34 + luma * 1.61, .34, 1.4);
-      rgb[i * 3] = mix(r, target.r * shade, tint);
-      rgb[i * 3 + 1] = mix(g, target.g * shade, tint);
-      rgb[i * 3 + 2] = mix(b, target.b * shade, tint);
+      const shade = clamp(.62 + luma * .8,.62,1.12);
+      const {white,dark}=hair?{white:0,dark:0}:coatMark(profile,positions.getX(i),positions.getY(i),positions.getZ(i));
+      rgb[i * 3] = mix(mix(target.r,ivory.r,white),spot.r,dark)*shade;
+      rgb[i * 3 + 1] = mix(mix(target.g,ivory.g,white),spot.g,dark)*shade;
+      rgb[i * 3 + 2] = mix(mix(target.b,ivory.b,white),spot.b,dark)*shade;
     }
     result.setAttribute('color', new T.BufferAttribute(rgb, 3));
     return result;
@@ -54,6 +55,7 @@ export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic') {
 
   return id => {
     const model = cloneSkin(asset.model);
+    model.userData.appearance=appearances[id];
     model.rotation.y = Math.PI / 2;
     model.scale.setScalar(MODEL_SCALE);
     const number = new T.CanvasTexture(letterCanvas(String(id + 1), SILKS[id], id === 1 || id === 2 ? '#211b17' : '#fff0d6', 128, 128, SILKS[id]));
@@ -63,8 +65,8 @@ export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic') {
       if (!mesh.isMesh) return;
       if (mesh.isSkinnedMesh) mesh.frustumCulled = false;
       const material = mesh.material;
-      if (material.name === 'Coat') {
-        mesh.geometry = recolor(mesh.geometry, id);
+      if (material.name === 'Coat'||material.name==='Hair') {
+        mesh.geometry = recolor(mesh.geometry,appearances[id],material.name==='Hair');
       } else if (material.name === 'Cloth_Blue') {
         mesh.material = material.clone();
         mesh.material.color.set(SILKS[id]);

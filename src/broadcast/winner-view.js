@@ -17,7 +17,7 @@ function release(...roots){
 }
 
 // A separate idle portrait: it never seeks or restarts the race playback.
-export async function createWinnerView(container,{winner,theme,signal}){
+export async function createWinnerView(container,{winner,theme,signal,appearanceSeed}){
   const asset=await loadRacehorse();
   if(signal.aborted){release(asset.model);return null;}
   const scene=new THREE.Scene();
@@ -50,7 +50,7 @@ export async function createWinnerView(container,{winner,theme,signal}){
     key.position.set(1,7,3);key.target.position.set(0,.7,0);key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.bias=-.001;
     scene.add(key,key.target);
     const rim=new THREE.DirectionalLight('#d7eddf',2.3);rim.position.set(-3,3,-3);scene.add(rim);
-    const horse=makeRacehorseFactory(THREE,asset,letterTexture,theme)(winner),rider=new THREE.Group();
+    const horse=makeRacehorseFactory(THREE,asset,letterTexture,theme,appearanceSeed)(winner),rider=new THREE.Group();
     scene.add(horse.model);horse.sample(0,0,rider,false);
     const bounds=new THREE.Box3().setFromObject(horse.model),center=bounds.getCenter(new THREE.Vector3());
     horse.model.position.set(-center.x,.15-bounds.min.y,-center.z);

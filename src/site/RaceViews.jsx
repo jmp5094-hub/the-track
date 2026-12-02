@@ -65,7 +65,7 @@ export function RaceResultView({race,names:rawNames,winner,bets={},odds={},userB
   const hasTicket=Object.values(bets).some(v=>Number(v)>0),stake=Number(bets[winner]||0),payout=stake>0&&odds[winner]?stake*odds[winner]:0;
   return <main className="site-page site-results">
     <p className="track-kicker">{preview?'Sample result':'Race complete'} · {race.name}</p>
-    <WinnerCircle winner={winner} name={names[winner]} raceName={race.name} theme={race.theme} owner={owner}/>
+    <WinnerCircle race={race} announce={!preview} winner={winner} name={names[winner]} raceName={race.name} theme={race.theme} owner={owner}/>
     <div className="site-results-grid"><section className="site-panel site-final-field"><div className="site-section-heading"><h2>The final field</h2><span>Final odds</span></div>
       {names.map((name,id)=><div className={'site-final-row '+(id===winner?'is-winner':'')} key={id}><RunnerNumber id={id}/><strong>{name}</strong>{id===winner&&<span className="site-winner-label">Winner</span>}<span>{formatOdds(odds[id])}</span>{Number(bets[id])>0&&<small>Bet {money(bets[id])}</small>}</div>)}
     <p className="site-ticket-note">{ODDS_NOTE}</p>

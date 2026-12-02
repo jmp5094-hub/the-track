@@ -6,7 +6,7 @@ import { shotAt } from './playback.mjs';
 import {raceTheme} from '../../functions/race-theme.mjs';
 export const preloadTrackView=preloadRacehorse;
 
-export async function createTrackView(container,{theme='classic'}={}) {
+export async function createTrackView(container,{theme='classic',appearanceSeed}={}) {
   theme=raceTheme(theme);
   const asset = await loadRacehorse();
   const renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -19,7 +19,7 @@ export async function createTrackView(container,{theme='classic'}={}) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const arena = buildArena(THREE, scene, {
     dirtCanvas:dirtTexture(), letterCanvas:letterTexture, shadowCanvas:shadowTexture(),
-    horseRig:makeRacehorseFactory(THREE,asset,letterTexture,theme),theme,
+    horseRig:makeRacehorseFactory(THREE,asset,letterTexture,theme,appearanceSeed),theme,
   });
   const lost = event => { event.preventDefault(); container.dataset.contextLost = 'true'; };
   const restored = () => { delete container.dataset.contextLost; };

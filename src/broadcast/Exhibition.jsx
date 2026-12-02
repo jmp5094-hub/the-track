@@ -38,7 +38,7 @@ export default function Exhibition(){
       <button type="button" onClick={()=>go(-INTRO_SECONDS,false)}>Restart</button>
       <button type="button" aria-label="Playback speed" onClick={()=>{const next=speed===1?2:1;control.current.speed=next;setSpeed(next);}}>{speed}×</button>
     </div>
-    {finished?<WinnerCircle winner={history.winner} name={names[history.winner]} raceName={race.name} theme={theme}/>:<Broadcast key={race.id} race={race} history={history} names={names} replay exhibition controlRef={control} followHorse={follow} onFollow={setFollow}
+    {finished?<WinnerCircle race={race} announce demo winner={history.winner} name={names[history.winner]} raceName={race.name} theme={theme}/>:<Broadcast key={race.id} race={race} history={history} names={names} replay exhibition controlRef={control} followHorse={follow} onFollow={setFollow}
       onFinish={finish} onReplayWinningRoll={()=>go(playback.winningRollAt-.05)}/>}
   </main>;
 }

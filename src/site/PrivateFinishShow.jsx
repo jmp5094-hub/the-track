@@ -69,6 +69,7 @@ function WinnersRoll({race,entries}){
 
 export function PrivateFinishShow({race}){
   const [held,setHeld]=useState(false);
+  const [announcementDone,setAnnouncementDone]=useState(false);
   useEffect(()=>{
     let remaining=WINNER_CIRCLE_HOLD_MS,started=0,timer;
     const schedule=()=>{
@@ -81,7 +82,7 @@ export function PrivateFinishShow({race}){
     return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);};
   },[]);
   const ready=race.isHost===true&&race.finished===true&&race.memberResults!=null;
-  if(held&&ready)return <WinnersRoll race={race} entries={winnerRollEntries(race)}/>;
-  return <WinnerCircle winner={race.winner} name={race.horses?.[race.winner]} raceName={race.name} theme={race.theme}
+  if(held&&ready&&announcementDone)return <WinnersRoll race={race} entries={winnerRollEntries(race)}/>;
+  return <WinnerCircle race={race} announce={race.isHost===true} onAnnouncementDone={()=>setAnnouncementDone(true)} winner={race.winner} name={race.horses?.[race.winner]} raceName={race.name} theme={race.theme}
     owner={race.entryMode==='auction'?race.auction?.owners?.[race.winner]?.username:undefined}/>;
 }

@@ -1,4 +1,6 @@
 import {horseLabel} from '../data/horse-label.mjs';
+import {appearanceKey} from './horse-appearance.mjs';
+import {prepareNamedWinners} from './named-winner.mjs';
 import {LivePrivateBets} from '../site/LivePrivateBets';
 import tieVoice from './voice-tie.json';
 import {startsTieRound,openingSeconds} from '../../functions/race-timeline.mjs';
@@ -68,6 +70,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   speedRef,onFinish=()=>{},effects={},owners,bets={},
   controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV',presentation='personal',privateTicket=null,finalOdds=null}){
   const theme=raceTheme(race.theme);
+  const appearanceSeed=appearanceKey(race);
   const names=rawNames.map((name,id)=>horseLabel(id,name));
   const oddsKey=JSON.stringify(finalOdds||race.finalOdds||[]);
   const playback=useMemo(()=>buildPlayback(history,interval,spaces,tieSpaces,commentary,race.type,race.condition,callerMemory.forRace(race.id),JSON.parse(oddsKey)),[history,interval,spaces,tieSpaces,race.type,race.condition,race.id,oddsKey]);
@@ -109,6 +112,9 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     return()=>{document.body.style.overflow=overflow;hidden.forEach(([node,inert])=>{node.inert=inert;});document.removeEventListener('keydown',escape);if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});};
   },[expanded]);
   const audioState=useRaceAudio(),soundOn=!silent&&audioState.enabled,audioMix=audioState.mix;
+  useEffect(()=>{
+    if(soundOn&&(!shared||hostPresentation)&&(!replay||exhibition))prepareNamedWinners(race,{demo:exhibition});
+  },[race.id,soundOn,shared,hostPresentation,replay,exhibition]);
   const [display,setDisplay]=useState(null);
   const [fullscreen,setFullscreen]=useState(Boolean(document.fullscreenElement));
   const [fullscreenError,setFullscreenError]=useState('');
@@ -138,11 +144,11 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   useEffect(()=>{
     if(viewMode==='board'){setViewStatus('board');return;}
     let cancelled=false;viewPresented.current=false;setViewStatus('loading');
-    import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme})).then(scene=>{
+    import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme,appearanceSeed})).then(scene=>{
       if(cancelled){scene.dispose();return;}view.current=scene;
     }).catch(()=>{if(!cancelled)setViewStatus('fallback');});
     return()=>{cancelled=true;view.current?.dispose();view.current=null;};
-  },[viewMode,theme]);
+  },[viewMode,theme,appearanceSeed]);
 
   useEffect(()=>{
     if(!playback)return;
