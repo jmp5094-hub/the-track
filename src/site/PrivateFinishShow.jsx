@@ -70,7 +70,9 @@ function WinnersRoll({race,entries}){
 export function PrivateFinishShow({race}){
   const [held,setHeld]=useState(false);
   const [announcementDone,setAnnouncementDone]=useState(false);
+  const [presentationReady,setPresentationReady]=useState(false);
   useEffect(()=>{
+    if(!presentationReady)return;
     let remaining=WINNER_CIRCLE_HOLD_MS,started=0,timer;
     const schedule=()=>{
       clearTimeout(timer);
@@ -80,9 +82,9 @@ export function PrivateFinishShow({race}){
     };
     schedule();document.addEventListener('visibilitychange',schedule);
     return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',schedule);};
-  },[]);
+  },[presentationReady]);
   const ready=race.isHost===true&&race.finished===true&&race.memberResults!=null;
   if(held&&ready&&announcementDone)return <WinnersRoll race={race} entries={winnerRollEntries(race)}/>;
-  return <WinnerCircle race={race} announce={race.isHost===true} onAnnouncementDone={()=>setAnnouncementDone(true)} winner={race.winner} name={race.horses?.[race.winner]} raceName={race.name} theme={race.theme}
+  return <WinnerCircle race={race} announce={race.isHost===true} onPresentationReady={()=>setPresentationReady(true)} onAnnouncementDone={()=>setAnnouncementDone(true)} winner={race.winner} name={race.horses?.[race.winner]} raceName={race.name} theme={race.theme}
     owner={race.entryMode==='auction'?race.auction?.owners?.[race.winner]?.username:undefined}/>;
 }

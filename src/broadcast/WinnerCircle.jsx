@@ -1,33 +1,48 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {horseLabel} from '../data/horse-label.mjs';
 import {raceTheme} from '../../functions/race-theme.mjs';
 import {SILKS} from './playback.mjs';
 import {ThemeBadge} from '../site/RaceTheme';
 import {appearanceKey} from './horse-appearance.mjs';
 import {useNamedWinner} from './useNamedWinner';
+import {useVictorySound} from './useVictorySound';
 import './winner-circle.css';
 
-export function WinnerCircle({winner,name,raceName,owner,theme,race,announce=false,demo=false,onAnnouncementDone,children,label='Race winner',compact=false}){
+const shown=new Set();
+export function WinnerCircle(props){
+  return <WinnerPresentation key={appearanceKey(props.race)+'-'+props.winner} {...props}/>;
+}
+function WinnerPresentation({winner,name,raceName,owner,theme,race,announce=false,demo=false,onAnnouncementDone,onPresentationReady,children,label='Race winner',compact=false,celebrate=announce}){
   const stage=useRef(null),valid=Number.isInteger(winner)&&winner>=0&&winner<SILKS.length;
   const selectedTheme=raceTheme(theme);
   const appearanceSeed=appearanceKey(race);
-  useNamedWinner({race,winner,enabled:announce,demo,onDone:onAnnouncementDone});
+  const seenKey='track-victory-v1-'+appearanceSeed;
+  const [procession]=useState(()=>{let seen=shown.has(seenKey);try{seen||=sessionStorage.getItem(seenKey)==='1';}catch{}return celebrate&&!compact&&!seen&&!matchMedia('(prefers-reduced-motion: reduce)').matches;});
+  const [phase,setPhase]=useState(procession?'loading':'circle');
+  const callback=useRef(onPresentationReady);callback.current=onPresentationReady;
+  useVictorySound(announce&&phase==='victory-run');
+  useNamedWinner({race,winner,enabled:announce,demo,onDone:onAnnouncementDone,ready:phase==='circle'});
   useEffect(()=>{
     if(!valid)return;
     const controller=new AbortController(),container=stage.current;
-    let view;
+    let view,complete=false;
+    const settled=()=>{if(controller.signal.aborted||complete)return;complete=true;setPhase('circle');callback.current?.();};
+    // Failed/very slow WebGL must never trap the host before payouts.
+    const deadline=setTimeout(()=>{controller.abort();view?.dispose();setPhase('circle');callback.current?.();},10000);
     import('./winner-view').then(async({createWinnerView})=>{
       if(controller.signal.aborted)return;
-      view=await createWinnerView(container,{winner,theme:selectedTheme,appearanceSeed,signal:controller.signal});
+      view=await createWinnerView(container,{winner,theme:selectedTheme,appearanceSeed,signal:controller.signal,celebrate:procession,
+        onStart:()=>{if(controller.signal.aborted)return;clearTimeout(deadline);setPhase('victory-run');shown.add(seenKey);if(shown.size>100)shown.delete(shown.values().next().value);try{sessionStorage.setItem(seenKey,'1');}catch{}},
+        onSettled:()=>{clearTimeout(deadline);settled();}});
       if(controller.signal.aborted)view?.dispose();
-    }).catch(()=>{/* The numbered result remains available without WebGL. */});
-    return()=>{controller.abort();view?.dispose();};
-  },[winner,valid,selectedTheme,appearanceSeed]);
+    }).catch(()=>{clearTimeout(deadline);settled();});
+    return()=>{clearTimeout(deadline);controller.abort();view?.dispose();};
+  },[winner,valid,selectedTheme,appearanceSeed,procession,seenKey]);
 
   if(!valid)return <section className="winner-circle is-pending" aria-label={label}><p>Confirming the race result…</p></section>;
-  return <section className={'winner-circle'+(compact?' is-compact':'')} style={{'--winner-silk':SILKS[winner]}} aria-label={label} data-race-theme={selectedTheme}>
+  return <section className={'winner-circle'+(compact?' is-compact':'')+(phase!=='circle'?' is-victory-run':'')} style={{'--winner-silk':SILKS[winner]}} aria-label={label} data-race-theme={selectedTheme} data-celebration={phase}>
     <div className="winner-circle-art">
-      <span className="winner-circle-stage-label">THE TRACK <i/> WINNER’S CIRCLE</span>
+      <span className="winner-circle-stage-label">THE TRACK <i/> {phase==='circle'?'WINNER’S CIRCLE':'VICTORY LAP'}</span>
       <div className="winner-circle-scene" ref={stage} aria-hidden="true">
         <svg className="winner-circle-fallback" viewBox="0 0 240 180"><ellipse cx="118" cy="151" rx="96" ry="14" fill="#dbc18b" opacity=".15"/><path d="m54 66 19-11 48 4 22-17 7-24 12 10 10-8 11 30 18 15-8 17-26-8-9 23-3 41 13 13h-22l-7-50-15 6-9 34 10 10H99l9-49-30-3-9 38 10 14H59l1-54-12-16-11 18-8-2 9-28z" fill="#d6bd8b"/><path d="m97 59 30 3-3 24-30-3z" fill="var(--winner-silk)"/></svg>
       </div>
@@ -36,7 +51,7 @@ export function WinnerCircle({winner,name,raceName,owner,theme,race,announce=fal
     <div className="winner-circle-copy">
       <ThemeBadge theme={selectedTheme}/>
       <div className="winner-rosette" aria-hidden="true"><span>{winner+1}</span></div>
-      <p className="winner-circle-kicker">First across the wire</p>
+      <p className="winner-circle-kicker">{phase==='circle'?'First across the wire':'Taking a bow'}</p>
       <h2>{horseLabel(winner,name)}</h2>
       {raceName&&<p className="winner-circle-race">{raceName}</p>}
       {owner&&<p className="winner-circle-owner"><span>Winning owner</span><strong>{owner}</strong></p>}

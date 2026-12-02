@@ -7,6 +7,7 @@ const getBytes=key=>{
   return downloads.get(key);
 };
 export const preloadSoundscape=()=>Promise.allSettled(Object.keys(files).map(getBytes));
+export const loadSoundscapeClip=async(ctx,key)=>ctx.decodeAudioData((await getBytes(key)).slice(0));
 
 export function createRaceSoundscape(ctx){
   const buffers={},loops=new Map(),shots=new Set();
