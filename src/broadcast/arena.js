@@ -1,5 +1,6 @@
 import { clamp, lane, smooth, SILKS, GO, SPACE, LEADER_START, COURSE_MIN, COURSE_MAX, TRACK_FINISH } from './playback.mjs';
 import {decorateChristmasArena} from './christmas';
+import {jockeyMotion} from './jockey-motion.mjs';
 
 export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, horseRig,theme='classic' }) {
   const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -200,15 +201,17 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     const root = new T.Group(); scene.add(root);
     const rig = horseRig(id); root.add(rig.model);
     const jockey = new T.Group(); jockey.position.set(-.095,1.52,0); root.add(jockey);
+    const torso=new T.Group();torso.name='jockey-torso';jockey.add(torso);
+    const arms=[];
     const suit = standard(SILKS[id],{roughness:.91});
     ball(jockey,pants,-.05,.081,0,.153,.10,.144);
-    join(jockey,suit,V(-.02,.16,0),V(.42,.384,0),.122,.146);
-    ball(jockey,suit,.29,.318,0,.181,.099,.148);
-    join(jockey,suit,V(.36,.354,0),V(.45,.368,0),.084,.095);
-    const face = ball(jockey,skin,.49,.423,0,.117,.080,.085); face.rotation.z=.15;
-    const helmet = ball(jockey,suit,.455,.492,0,.126,.096,.105); helmet.rotation.z=.16;
-    const visor = ball(jockey,leather,.55,.473,0,.093,.024,.116); visor.rotation.z=.13;
-    curve(jockey,lens,[[.497,.445,-.081],[.57,.451,-.060],[.593,.45,0],[.567,.452,.06],[.497,.445,.081]],.021,6);
+    join(torso,suit,V(-.02,.16,0),V(.42,.384,0),.122,.146);
+    ball(torso,suit,.29,.318,0,.181,.099,.148);
+    join(torso,suit,V(.36,.354,0),V(.45,.368,0),.084,.095);
+    const face = ball(torso,skin,.49,.423,0,.117,.080,.085); face.rotation.z=.15;
+    const helmet = ball(torso,suit,.455,.492,0,.126,.096,.105); helmet.rotation.z=.16;
+    const visor = ball(torso,leather,.55,.473,0,.093,.024,.116); visor.rotation.z=.13;
+    curve(torso,lens,[[.497,.445,-.081],[.57,.451,-.060],[.593,.45,0],[.567,.452,.06],[.497,.445,.081]],.021,6);
     for(const side of [-1,1]) {
       const leg = side * .23;
       join(jockey,pants,V(-.099,.117,side*.101),V(.168,-.016,leg),.084,.067);
@@ -217,17 +220,20 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
       const shoe = ball(jockey,boots,.043,-.306,side*.266,.091,.037,.049);shoe.rotation.z=-.16;
       const shoulder = V(.30,.326,side*.13), elbow = V(.293,.199,side*.186);
       const grip = V(.556,.205,side*.157);
-      join(jockey,suit,shoulder,elbow,.061,.055);
-      join(jockey,suit,elbow,grip,.049,.045);
-      join(jockey,piping,V(.48,.207,side*.162),V(.506,.207,side*.161),.05,.053,geo.tube);
-      ball(jockey,leather,.559,.205,side*.154,.052,.029,.034);
+      const upper=new T.Group();upper.name='jockey-shoulder';upper.position.copy(shoulder);torso.add(upper);
+      const lower=new T.Group();lower.name='jockey-elbow';lower.position.copy(elbow).sub(shoulder);upper.add(lower);
+      join(upper,suit,V(0,0,0),elbow.clone().sub(shoulder),.061,.055);
+      join(lower,suit,V(0,0,0),grip.clone().sub(elbow),.049,.045);
+      join(lower,piping,V(.48,.207,side*.162).sub(elbow),V(.506,.207,side*.161).sub(elbow),.05,.053,geo.tube);
+      ball(lower,leather,.559-elbow.x,.205-elbow.y,side*.154-elbow.z,.052,.029,.034);
+      arms.push({upper,lower});
     }
     const shadow = shape(root,geo.plane,shadowMat,-.16,.026,0,3.7,1.44,1);shadow.rotation.x = -Math.PI/2;
     const pin=new T.Sprite(new T.SpriteMaterial({map:paint(String(id+1),SILKS[id],'#162019',96,96),depthTest:false}));
     pin.position.set(0,3.03,0);pin.scale.set(.65,.65,1);root.add(pin);
     const followRing=new T.Mesh(new T.RingGeometry(.68,.82,40),simple('#fff0c8',{side:T.DoubleSide,transparent:true}));
     followRing.rotation.x=-Math.PI/2;followRing.position.set(-.05,.05,0);followRing.scale.set(1.7,1,1);root.add(followRing);
-    return {root,jockey,rig,shadow,pin,followRing};
+    return {root,jockey,torso,arms,rig,shadow,pin,followRing};
   }
 
   const horses = Array.from({length:6},(_,id)=>runner(id));
@@ -296,12 +302,12 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
       animal.shadow.position.y=.026-jump;
       animal.followRing.position.y=.05-jump;
       animal.pin.scale.setScalar(frame.follow===i ? .96 : matched ? .87 : .65);
-      const energy = frame.surge[i];
-      const tuck = Math.sin(elapsed * 10.4 + i * 1.8);
       animal.root.position.set(frame.world[i],.015+jump,lane(i));
       animal.root.rotation.y = (frame.directions?.[i]<0?Math.PI:0)+Math.sin(elapsed*1.45+i)*.014;
-      animal.jockey.rotation.z = reduced ? 0 : .027*tuck - .10*energy;
-      animal.rig.sample(elapsed,frame.progress[i],animal.jockey,Boolean(frame.moving?.[i])&&!reduced);
+      const phase=animal.rig.sample(elapsed,frame.progress[i],animal.jockey,Boolean(frame.moving?.[i])&&!reduced);
+      const riding=jockeyMotion(frame,i,phase,reduced);
+      animal.torso.rotation.z=riding.lean;
+      for(const arm of animal.arms){arm.upper.rotation.z=riding.shoulder;arm.lower.rotation.z=riding.elbow;}
     });
     dust.material.opacity=weather==='rain'?.12:.29;
     const groundMoving=frame.active.filter(id=>frame.moving?.[id]&&!frame.jumping?.[id]);

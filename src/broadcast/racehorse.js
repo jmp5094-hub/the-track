@@ -89,10 +89,12 @@ export function makeRacehorseFactory(T, asset, letterCanvas,theme='classic',appe
       const moment = launched ? gaitTime(time, id, progress, asset.gallop.duration) : time*.85+id*.19;
       mixer.setTime(moment);
       model.updateWorldMatrix(true, true);
-      if (!spine) return;
-      spine.getWorldPosition(seat);
-      model.parent.worldToLocal(seat);
-      rider.position.set(seat.x + .033, seat.y + .276, seat.z);
+      if(spine){
+        spine.getWorldPosition(seat);
+        model.parent.worldToLocal(seat);
+        rider.position.set(seat.x + .033, seat.y + .276, seat.z);
+      }
+      return launched?moment/asset.gallop.duration:0;
     }
     return { model, sample };
   };
