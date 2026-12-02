@@ -1,6 +1,7 @@
 import {horseLabel} from '../data/horse-label.mjs';
 import {appearanceKey} from './horse-appearance.mjs';
 import {prepareNamedWinners} from './named-winner.mjs';
+import {holdFinishFrame,clearFinishHandoff} from './finish-transition';
 import {LivePrivateBets} from '../site/LivePrivateBets';
 import tieVoice from './voice-tie.json';
 import {startsTieRound,openingSeconds,openingTiming} from '../../functions/race-timeline.mjs';
@@ -124,6 +125,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     catch{setFullscreenError('Fullscreen is unavailable in this browser. Use its full-screen control.');}
   }
   const container=useRef(null),view=useRef(null),viewPresented=useRef(false),audio=useRef({}),settings=useRef({});
+  useEffect(()=>{clearFinishHandoff();},[appearanceSeed]);
   settings.current={onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady,audioRunning:audioState.running};
   function stopVoice(){const source=audio.current.source;if(source){try{source.stop();}catch{}audio.current.source=null;}}
   function prepareAudio(){
@@ -191,7 +193,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       }
       const landedJump=frame.jumping.some(Boolean)&&frame.settled;
       if(landedJump&&frame.index!==lastLanding){lastLanding=frame.index;if(withEffects&&frame.into<MOVE_END+.18)playRaceEffect(ctx,'touchdown');}
-      if(frame.done&&!atWire){atWire=true;if(withEffects&&elapsed<playback.end+.25){audio.current.mix?.effect('roar',{speed});audio.current.mix?.effect('victory',{level:.8,speed});}}
+      if(frame.done&&!atWire){atWire=true;if(presentation!=='guest'&&(!replay||exhibition))import('./winner-view').catch(()=>{});if(withEffects&&elapsed<playback.end+.25){audio.current.mix?.effect('roar',{speed});audio.current.mix?.effect('victory',{level:.8,speed});}}
       if(frame.reaction&&frame.settled&&frame.index!==lastCrowd){lastCrowd=frame.index;if(withEffects&&!frame.done&&frame.into<MOVE_END+.16)audio.current.mix?.effect(frame.reaction==='tie'?'cheer':frame.reaction,{level:frame.reaction==='ooh'?.8:.7,speed});}
       const cue=frame.cue,cueTag=cue?cue.key+'@'+cue.time:'';
       if(cue&&cueTag!==lastCue&&(cue.kind!=='open'||replay||!frame.opening)){
@@ -221,11 +223,15 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       if(slowFrames>40){setViewMode('board');setViewStatus('fallback');slowFrames=0;}
       const key=frame.index+':'+frame.settled+':'+frame.done+':'+version;
       if(key!==lastFrameKey){lastFrameKey=key;s.onFrame?.(frame);}
-      if(elapsed>=playback.end+playback.endHold&&!finished){finished=true;s.onFinish(frame.winner);}
+      if(elapsed>=playback.end+playback.endHold&&!finished){
+        finished=true;
+        if(view.current&&presentation!=='guest'&&(!replay||exhibition))holdFinishFrame(appearanceSeed,container.current?.closest('.private-stage')||container.current?.closest('.track-exhibition')||broadcastRef.current);
+        s.onFinish(frame.winner);
+      }
       timer=requestAnimationFrame(draw);
     };
     timer=requestAnimationFrame(draw);return()=>cancelAnimationFrame(timer);
-  },[playback,replay,controlRef,speedRef,startTime,race.type]);
+  },[playback,replay,controlRef,speedRef,startTime,race.type,presentation,appearanceSeed,exhibition]);
 
   const frame=display||playback?.sample(controlRef?.current?.time||0);
   const activeNumbers=frame?.active.join(',');

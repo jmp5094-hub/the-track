@@ -6,6 +6,7 @@ import {ThemeBadge} from '../site/RaceTheme';
 import {appearanceKey} from './horse-appearance.mjs';
 import {useNamedWinner} from './useNamedWinner';
 import {useVictorySound} from './useVictorySound';
+import {claimFinishHandoff} from './finish-transition';
 import './winner-circle.css';
 
 const shown=new Set();
@@ -25,18 +26,19 @@ function WinnerPresentation({winner,name,raceName,owner,theme,race,announce=fals
   useEffect(()=>{
     if(!valid)return;
     const controller=new AbortController(),container=stage.current;
+    const handoff=claimFinishHandoff(appearanceSeed);
     let view,complete=false;
-    const settled=()=>{if(controller.signal.aborted||complete)return;complete=true;setPhase('circle');callback.current?.();};
+    const settled=()=>{if(controller.signal.aborted||complete)return;complete=true;handoff.ready();setPhase('circle');callback.current?.();};
     // Failed/very slow WebGL must never trap the host before payouts.
-    const deadline=setTimeout(()=>{controller.abort();view?.dispose();setPhase('circle');callback.current?.();},10000);
+    const deadline=setTimeout(()=>{controller.abort();view?.dispose();handoff.ready();setPhase('circle');callback.current?.();},10000);
     import('./winner-view').then(async({createWinnerView})=>{
       if(controller.signal.aborted)return;
       view=await createWinnerView(container,{winner,theme:selectedTheme,appearanceSeed,signal:controller.signal,celebrate:procession,
-        onStart:()=>{if(controller.signal.aborted)return;clearTimeout(deadline);setPhase('victory-run');shown.add(seenKey);if(shown.size>100)shown.delete(shown.values().next().value);try{sessionStorage.setItem(seenKey,'1');}catch{}},
+        onStart:()=>{if(controller.signal.aborted)return;clearTimeout(deadline);handoff.ready();setPhase('victory-run');shown.add(seenKey);if(shown.size>100)shown.delete(shown.values().next().value);try{sessionStorage.setItem(seenKey,'1');}catch{}},
         onSettled:()=>{clearTimeout(deadline);settled();}});
       if(controller.signal.aborted)view?.dispose();
     }).catch(()=>{clearTimeout(deadline);settled();});
-    return()=>{clearTimeout(deadline);controller.abort();view?.dispose();};
+    return()=>{clearTimeout(deadline);controller.abort();view?.dispose();handoff.release();};
   },[winner,valid,selectedTheme,appearanceSeed,procession,seenKey]);
 
   if(!valid)return <section className="winner-circle is-pending" aria-label={label}><p>Confirming the race result…</p></section>;
