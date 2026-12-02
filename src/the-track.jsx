@@ -1,3 +1,4 @@
+import {HorsePortrait} from './site/HorsePortrait';
 import {PrivateReadyBoard,confirmPrivateStart} from './site/PrivateReadyBoard';
 import {poolOdds,privateOdds} from './broadcast/race-insight.mjs';
 import {formatOdds,spokenOdds,ODDS_NOTE} from './data/odds-format.mjs';
@@ -12,7 +13,6 @@ import {PrivateHostOdds} from './site/PrivateHostOdds';
 import {PrivateStage,PrivateGate,PrivateDialog} from './site/PrivateStage';
 import {raceTimeline,openingSeconds} from '../functions/race-timeline.mjs';
 import {getFunctions,connectFunctionsEmulator} from 'firebase/functions';
-import {RunnerSilk} from './site/RunnerSilk';
 import {createRaceStore} from './data/race-store.mjs';
 import {createPrivateRoomCache} from './data/private-room-cache.mjs';
 import {privateInviteRoute,privateInviteUrl} from './data/private-invite.mjs';
@@ -2090,7 +2090,7 @@ function PrivateRaceCard({ race, user, onUpdate, onLaunch, onClose,onDeleted,ini
         <div style={{display:"flex",flexWrap:"wrap",gap:4}}>
           {HORSES.map((h,i)=>(
             <div key={h.id} style={{padding:"3px 10px",borderRadius:20,background:`${h.color}0d`,border:`1px solid ${h.color}33`,display:"flex",alignItems:"center",gap:4}}>
-              <span style={{fontSize:10,filter:horseCoat(race,i)}}>🐴</span>
+              <HorsePortrait race={race} id={i} size={28}/>
               <span style={{color:h.color,fontSize:11,fontWeight:600}}>{horseLabel(i,race.horses?.[i]||h.name)}</span>
             </div>
           ))}
@@ -2597,7 +2597,7 @@ function MyBetsPanel({ username, uid, schedule, auctionSchedule, now, onClose, o
                   const h=HORSES[parseInt(hid)];
                   return (
                     <div key={hid} style={{display:"flex",alignItems:"center",gap:10,padding:"8px 10px",background:"rgba(255,255,255,0.03)",borderRadius:8,border:`1px solid ${h.color}33`}}>
-                      <div style={{width:28,height:28,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,background:`${h.color}18`,border:`1.5px solid ${h.color}`,flexShrink:0}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
+                      <div style={{width:28,height:28,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,background:`${h.color}18`,border:`1.5px solid ${h.color}`,flexShrink:0}}><HorsePortrait race={race} id={h.id} size={30}/></div>
                       <HorseName race={race} horseId={h.id} style={{flex:1,color:h.color,fontWeight:600,fontSize:13}}/>
                       {canEdit ? (
                         <>
@@ -3096,7 +3096,7 @@ function RaceDetailScreen({ race, user, now, onBack, onConfirmBets, confirmedBet
                   animation:"oddsSwipeAcross 1.4s cubic-bezier(0.22,1,0.36,1) forwards",
                 }}>
                   <div style={{display:"flex",alignItems:"center",gap:10,padding:"11px 16px",background:`${h.color}12`,border:`1px solid ${h.color}88`,borderRadius:12,boxShadow:"none"}}>
-                    <div style={{width:34,height:34,borderRadius:"50%",background:`${h.color}18`,border:`2px solid ${h.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
+                    <div style={{width:34,height:34,borderRadius:"50%",background:`${h.color}18`,border:`2px solid ${h.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,flexShrink:0}}><HorsePortrait race={race} id={h.id} size={34}/></div>
                     <div style={{flex:1}}>
                       <div style={{color:h.color,fontWeight:700,fontSize:14}}>{rank} {horseName(race,h.id)}</div>
                       <div style={{color:"var(--track-muted)",fontSize:11,marginTop:1}}>{i===0?"FAVOURITE":i===HORSES.length-1?"LONG SHOT":""}</div>
@@ -3123,7 +3123,7 @@ function RaceDetailScreen({ race, user, now, onBack, onConfirmBets, confirmedBet
                 animation:"oddsDropDown 0.4s ease-out forwards",
               }}>
                 <div style={{display:"flex",alignItems:"center",gap:10,padding:"9px 14px",background:`${h.color}0d`,border:`1px solid ${h.color}44`,borderRadius:10}}>
-                  <div style={{width:28,height:28,borderRadius:"50%",background:`${h.color}18`,border:`1.5px solid ${h.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,flexShrink:0}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
+                  <div style={{width:28,height:28,borderRadius:"50%",background:`${h.color}18`,border:`1.5px solid ${h.color}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,flexShrink:0}}><HorsePortrait race={race} id={h.id} size={34}/></div>
                   <div style={{flex:1}}>
                     <div style={{color:h.color,fontWeight:700,fontSize:12}}>{rank} {horseName(race,h.id)}</div>
                   </div>
@@ -3176,7 +3176,7 @@ function OddsRevealScreen({ race, bets, totalPot, odds }) {
         </div>
         {HORSES.map(h=>(
           <div key={h.id} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 14px",marginBottom:6,background:"rgba(255,255,255,0.03)",borderRadius:10,border:`1px solid ${h.color}33`}}>
-            <div style={{width:32,height:32,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",background:`${h.color}15`,border:`1.5px solid ${h.color}`}}><RunnerSilk horseId={h.id} width={30} height={30}/></div>
+            <div style={{width:32,height:32,borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",background:`${h.color}15`,border:`1.5px solid ${h.color}`}}><HorsePortrait race={race} id={h.id} size={32}/></div>
             <span style={{flex:1,color:h.color,fontWeight:700,fontSize:14}}><HorseName race={race} horseId={h.id}/> <span style={{color:"#c4cbb7",fontSize:10,fontWeight:400}}>({getCoatName(horseCoatIndex(race,h.id))})</span></span>
             <span style={{fontFamily:"var(--track-label)",color:"#e5b678",fontSize:16}}>{formatOdds(odds[h.id])}</span>
             {bets[h.id]>0&&<span style={{color:"#e4c48b",fontSize:12}}>your: ${bets[h.id]}</span>}

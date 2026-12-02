@@ -27,11 +27,18 @@ export function appearanceHash(text){
   return seed>>>0;
 }
 export function horseAppearances(key){
+  const privateRound=/^([A-Z2-9]{6})(?:-(\d+))?$/.exec(String(key));
   let state=appearanceHash(key)||1;
   const random=()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296;};
   const order=COATS.map((_,i)=>i);
+  // A shuffled stable deck, advanced six places per round, makes adjacent
+  // private fields completely different. Markings still use the round seed.
+  if(privateRound)state=appearanceHash(privateRound[1])||1;
   for(let i=order.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
-  return order.slice(0,6).map(index=>{
+  const offset=privateRound?((Number(privateRound[2]||1)-1)*6)%order.length:0;
+  const chosen=Array.from({length:6},(_,i)=>order[(offset+i)%order.length]);
+  if(privateRound){state=appearanceHash(key)||1;for(let i=5;i>0;i--){const j=Math.floor(random()*(i+1));[chosen[i],chosen[j]]=[chosen[j],chosen[i]];}}
+  return chosen.map(index=>{
     const [name,body,mane,pattern]=COATS[index];
     return {name,body,mane,pattern,seed:Math.floor(random()*100000),face:Math.floor(random()*4),
       socks:Array.from({length:4},()=>random()<.48?0:.08+random()*.25),

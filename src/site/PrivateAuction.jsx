@@ -1,3 +1,4 @@
+import {HorsePortrait} from './HorsePortrait';
 import {useEffect,useState,useRef} from 'react';
 import {privateRaceNow} from '../data/private-clock.mjs';
 import {horseLabel} from '../data/horse-label.mjs';
@@ -7,7 +8,7 @@ import {HolidayTrim} from './RaceTheme';
 import './private-auction.css';
 
 export function AuctionField({race}){
-  return <section className="auction-field" data-race-theme={race.theme} aria-label="Meet the field"><header><p className="track-kicker">The field is set</p><h2>Who are you cheering for?</h2><p>Finish your race bets. The host starts when everyone is ready.</p></header><ol>{race.horses.map((name,id)=>{const owner=race.auction.owners[id];return <li key={id} style={{'--silk':SILKS[id]}}><b aria-hidden="true">{id+1}</b><div><h3>{horseLabel(id,name)}</h3><p>{owner?<>Racing for <strong>{owner.username}</strong></>:<strong>No owner · Still in the race</strong>}</p></div></li>;})}</ol><footer>Auction pool <strong>{amount(race.auction.pot)}</strong></footer></section>;
+  return <section className="auction-field" data-race-theme={race.theme} aria-label="Meet the field"><header><p className="track-kicker">The field is set</p><h2>Who are you cheering for?</h2><p>Finish your race bets. The host starts when everyone is ready.</p></header><ol>{race.horses.map((name,id)=>{const owner=race.auction.owners[id];return <li key={id} style={{'--silk':SILKS[id]}}><HorsePortrait race={race} id={id}/><div><h3>{horseLabel(id,name)}</h3><p>{owner?<>Racing for <strong>{owner.username}</strong></>:<strong>No owner · Still in the race</strong>}</p></div></li>;})}</ol><footer>Auction pool <strong>{amount(race.auction.pot)}</strong></footer></section>;
 }
 export function PrivateAuction({race,onAction,displayOnly=false,connected=true}){
   const auction=race.auction,[now,setNow]=useState(privateRaceNow),[bid,setBid]=useState(''),[pending,setPending]=useState(false),busy=useRef(false),[error,setError]=useState(''),[receipt,setReceipt]=useState(null),[accepted,setAccepted]=useState('');
@@ -27,7 +28,7 @@ export function PrivateAuction({race,onAction,displayOnly=false,connected=true})
     <div className="private-auction-main">
       {auction.phase==='waiting'?<div className="private-auction-waiting"><h3>Meet your next winner.</h3><p>Six horses. Each lot starts at 30 seconds.</p><p>Bids in the final 10 seconds add 3 seconds.</p>{race.isHost&&!displayOnly?<button className="track-primary" disabled={pending||!connected} onClick={()=>action('openAuction')}>Open auction</button>:<p>Waiting for the host to open the auction.</p>}</div>:
       auction.phase==='live'?<>
-        <div className="private-auction-lot"><b style={{'--silk':SILKS[id]}} aria-hidden="true">{id+1}</b><div><small>Lot {id+1} of 6</small><h3>{horseLabel(id,race.horses?.[id])}</h3></div><strong className={seconds<=10?'is-final':''} aria-label="Time left in auction lot">{connected?seconds+'s':'—'}</strong></div>
+        <div className="private-auction-lot"><HorsePortrait race={race} id={id}/><div><small>Lot {id+1} of 6</small><h3>{horseLabel(id,race.horses?.[id])}</h3></div><strong className={seconds<=10?'is-final':''} aria-label="Time left in auction lot">{connected?seconds+'s':'—'}</strong></div>
         <div className="private-auction-leader" aria-live="polite"><span>{auction.topBid?'Leading bidder':'Opening bid'}</span><strong>{auction.topBid?.username||'Be the first to bid'}</strong><b>{amount(auction.topBid?.amount||5)} <small>credits</small></b></div>
         {personal&&<div className={'auction-personal is-'+personal.kind} role="status"><strong>{personal.text}</strong><span>{personal.detail}</span></div>}
         <p className={'private-auction-extension'+(recentExtension?' is-extended':'')} role="status">{!connected?'Bidding pauses on this phone until the room reconnects.':recentExtension?'+3 seconds added — new bid!':auction.version===2?'Final 10 seconds: each accepted bid adds 3 seconds.':'Bidding closes when the clock reaches zero.'}</p>
@@ -42,7 +43,7 @@ export function PrivateAuction({race,onAction,displayOnly=false,connected=true})
       </div>:<div className="private-auction-complete"><h3>The field is set.</h3><p>Auction complete. {race.started?'Enjoy the race.':'Place or confirm your race bets.'}</p><strong>{amount(auction.pot)} credits in the auction pool</strong></div>}
       {error&&<p role="alert" className="track-prize-error">{error}</p>}
     </div>
-    <aside className="private-auction-summary" aria-label="Auction owners"><strong>The field</strong><ol>{race.horses.map((name,horse)=>{const closed=Object.hasOwn(auction.owners,horse),owner=auction.owners[horse];return <li key={horse} className={result?.horseId===horse?'is-latest':''}><b style={{'--silk':SILKS[horse]}} aria-hidden="true">{horse+1}</b><div><strong title={horseLabel(horse,name)}>{horseLabel(horse,name)}</strong><span>{owner?owner.username+' · '+amount(owner.amount):closed?'Unsold':id===horse?'Bidding now':'Coming up'}</span></div></li>;})}</ol><p>Auction pool <b>{amount(auction.pot)}</b></p></aside>
+    <aside className="private-auction-summary" aria-label="Auction owners"><strong>The field</strong><ol>{race.horses.map((name,horse)=>{const closed=Object.hasOwn(auction.owners,horse),owner=auction.owners[horse];return <li key={horse} className={result?.horseId===horse?'is-latest':''}><HorsePortrait race={race} id={horse}/><div><strong title={horseLabel(horse,name)}>{horseLabel(horse,name)}</strong><span>{owner?owner.username+' · '+amount(owner.amount):closed?'Unsold':id===horse?'Bidding now':'Coming up'}</span></div></li>;})}</ol><p>Auction pool <b>{amount(auction.pot)}</b></p></aside>
     {!displayOnly&&<small className="private-auction-privacy">Auction bids are public. Your race bets stay private.</small>}
   </section>;
 }

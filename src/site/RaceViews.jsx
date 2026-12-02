@@ -1,3 +1,4 @@
+import {HorsePortrait} from './HorsePortrait';
 import {formatOdds,ODDS_NOTE} from '../data/odds-format.mjs';
 import {horseLabel} from '../data/horse-label.mjs';
 import {SILKS} from '../broadcast/playback.mjs';
@@ -44,7 +45,7 @@ export function RaceEntryView({race,names:rawNames,typeLabel,description,post,ca
         <p className="site-field-help">{preview?'Sample field and ticket layout. Explore the race with the demo below.':'Enter an amount beside each horse you want to back.'}</p>
         <div className="site-field-labels"><span>Horse / number</span><span>Your bet</span></div>
         {names.map((name,id)=><div className={'site-entry-runner '+(Number(bets[id])>0?'is-backed':'')} key={id}>
-          <RunnerNumber id={id}/><div><strong>{name}</strong><small>{race.type==='magic_dice'?'First die: '+(id+1):'Roll a '+(id+1)+' to move'}</small></div>
+          <HorsePortrait race={race} id={id}/><div><strong>{name}</strong><small>{race.type==='magic_dice'?'First die: '+(id+1):'Roll a '+(id+1)+' to move'}</small></div>
           <label className="site-bet-input"><span aria-hidden="true">$</span><input aria-label={`Bet on number ${id+1} ${name}`} type="number" min="0" placeholder="0" value={bets[id]||''} disabled={preview} onChange={e=>onBet(id,e.target.value)}/></label>
           <button className="site-quick-bet" aria-label={Number(bets[id])>0?`Clear bet on ${name}`:`Add 50 on ${name}`} disabled={preview} onClick={()=>onBet(id,bets[id]?'':'50')}>{Number(bets[id])>0?'−':'+50'}</button>
         </div>)}
