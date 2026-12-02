@@ -6,6 +6,8 @@ import {ThemeBadge} from '../site/RaceTheme';
 import {appearanceKey} from './horse-appearance.mjs';
 import {useNamedWinner} from './useNamedWinner';
 import {useVictorySound} from './useVictorySound';
+import {useStadiumAmbience} from './useStadiumAmbience';
+import {VICTORY_CROWD,CIRCLE_CROWD} from './stadium-ambience.mjs';
 import {claimFinishHandoff} from './finish-transition';
 import './winner-circle.css';
 
@@ -22,6 +24,7 @@ function WinnerPresentation({winner,name,raceName,owner,theme,race,announce=fals
   const [phase,setPhase]=useState(procession?'loading':'circle');
   const callback=useRef(onPresentationReady);callback.current=onPresentationReady;
   useVictorySound(announce&&phase==='victory-run');
+  useStadiumAmbience(appearanceSeed,announce&&valid,phase==='circle'?CIRCLE_CROWD:VICTORY_CROWD);
   useNamedWinner({race,winner,enabled:announce,demo,onDone:onAnnouncementDone,ready:phase==='circle'});
   useEffect(()=>{
     if(!valid)return;

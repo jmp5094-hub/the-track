@@ -1,22 +1,20 @@
 import {raceAudioPlan} from './audio-plan.mjs';
 import {raceAudio} from './audio-session';
-const files={crowd:'crowd.mp3',music:'derby-race-v1.mp3',hooves:'hooves.mp3',roar:'roar.mp3',rattle:'dice-rattle.mp3',land:'dice-land.mp3',cheer:'cheer.mp3',ooh:'ooh.mp3',victory:'victory.mp3',bugle:'start-bugle.mp3',starter:'starter-shot.mp3'};
-const downloads=new Map();
-const getBytes=key=>{
-  if(!downloads.has(key))downloads.set(key,fetch(import.meta.env.BASE_URL+'broadcast/audio/'+files[key]).then(r=>{if(!r.ok)throw Error('Audio unavailable');return r.arrayBuffer();}).catch(e=>{downloads.delete(key);throw e;}));
-  return downloads.get(key);
-};
-export const preloadSoundscape=()=>Promise.allSettled(Object.keys(files).map(getBytes));
-export const loadSoundscapeClip=async(ctx,key)=>ctx.decodeAudioData((await getBytes(key)).slice(0));
+import {soundscapeFiles,loadSoundscapeClip} from './soundscape-assets';
+import {stadiumBed} from './stadium-bed';
+import {VICTORY_CROWD} from './stadium-ambience.mjs';
+export {preloadSoundscape,loadSoundscapeClip} from './soundscape-assets';
 
-export function createRaceSoundscape(ctx){
+export function createRaceSoundscape(ctx,{raceKey='race'}={}){
   const buffers={},loops=new Map(),shots=new Set();
-  let disposed=false,wasActive=false,plan={effects:false};
-  const ready=Promise.allSettled(Object.keys(files).map(async key=>{const bytes=await getBytes(key);const buffer=await ctx.decodeAudioData(bytes.slice(0));if(!disposed)buffers[key]=buffer;}));
-  const stop=()=>{
+  const crowd=stadiumBed.claim(raceKey,{level:0,speed:1,offset:0});
+  let disposed=false,wasActive=false,finishing=false,plan={effects:false};
+  const ready=Promise.allSettled(Object.keys(soundscapeFiles).filter(key=>key!=='crowd').map(async key=>{const buffer=await loadSoundscapeClip(ctx,key);if(!disposed)buffers[key]=buffer;}));
+  const stopLocal=()=>{
     for(const {source,gain} of loops.values()){try{source.stop();}catch{}source.disconnect();gain.disconnect();}loops.clear();
     for(const source of shots){try{source.stop();}catch{}}shots.clear();wasActive=false;
   };
+  const stop=()=>{stopLocal();finishing=false;crowd.set({level:0});};
   const unregister=raceAudio.registerStop(stop,ctx);
   function sync(frame,options,speed=1){
     if(disposed)return;
@@ -25,7 +23,8 @@ export function createRaceSoundscape(ctx){
     if(!plan.active){if(wasActive||shots.size)stop();return;}
     if(!plan.effects&&shots.size){for(const source of shots){try{source.stop();}catch{}}shots.clear();}
     wasActive=true;
-    for(const [key,volume] of [['crowd',plan.crowd],['music',plan.music]]){
+    crowd.set({level:finishing&&plan.effects?VICTORY_CROWD:plan.crowd,speed:finishing?1:speed,offset:frame.time});
+    for(const [key,volume] of [['music',plan.music]]){
       if(!loops.has(key)&&buffers[key]&&volume>0){
         const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffers[key];source.loop=true;gain.gain.value=0;source.connect(gain).connect(raceAudio.output(key==='music'?'music':'ambience'));
         source.start(0,Math.max(0,frame.time) % source.buffer.duration);loops.set(key,{source,gain});
@@ -46,6 +45,7 @@ export function createRaceSoundscape(ctx){
     source.connect(gain).connect(panner).connect(raceAudio.output('effects'));shots.add(source);source.start(0,offset,seconds*speed);
     source.onended=()=>{shots.delete(source);source.disconnect();gain.disconnect();panner.disconnect();};return true;
   }
-  function dispose(){disposed=true;stop();unregister();}
-  return {ready,sync,effect,stop,dispose};
+  function finish(){finishing=true;crowd.handoff();}
+  function dispose(){disposed=true;stopLocal();unregister();crowd.release();}
+  return {ready,sync,effect,stop,finish,dispose};
 }

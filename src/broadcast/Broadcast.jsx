@@ -133,7 +133,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       const ctx=raceAudio.getContext();if(!ctx)return;
       if(audio.current.context&&audio.current.context!==ctx){stopVoice();audio.current.mix?.dispose();audio.current={};}
       audio.current.context=ctx;
-      audio.current.mix??=createRaceSoundscape(ctx);
+      audio.current.mix??=createRaceSoundscape(ctx,{raceKey:appearanceSeed});
       const session=audio.current;
       session.promise??=Promise.all(['announcer','race-calls-v2','race-story','format-calls','tie-rolloff','race-insight-v1','odds-calls'].map(async file=>{const buffer=await loadAnnouncer(ctx,file);(session.buffers??={})[file]=buffer;})).catch(()=>{session.promise=undefined;});
     }catch{}
@@ -225,6 +225,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       if(key!==lastFrameKey){lastFrameKey=key;s.onFrame?.(frame);}
       if(elapsed>=playback.end+playback.endHold&&!finished){
         finished=true;
+        if(presentation!=='guest'&&(!replay||exhibition))audio.current.mix?.finish();
         if(view.current&&presentation!=='guest'&&(!replay||exhibition))holdFinishFrame(appearanceSeed,container.current?.closest('.private-stage')||container.current?.closest('.track-exhibition')||broadcastRef.current);
         s.onFinish(frame.winner);
       }
