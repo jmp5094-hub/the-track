@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {clamp,smooth} from './playback.mjs';
 import {victoryPose,createVictoryClock,VICTORY_SECONDS} from './victory-plan.mjs';
 import {createChristmasSnow} from './christmas';
+import {createFinishLights,cloneFinishMaterial} from './finish-lighting';
 
 // The winning horse, rig, stride and renderer survive the React route handoff.
 // Rebase the entire race around that horse, preserving the exact first image.
@@ -21,12 +22,13 @@ export async function createConnectedWinnerView(container,{bridge,theme,signal,o
   root.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const initialPin=animal.pin.material.opacity;
-  const fadeMaterials=new Map(),originalMaterials=new Set();
+  const fadeMaterials=new Map(),originalMaterials=new Set(),copiesBySource=new Map();
   decor.traverse(node=>{
     if(!node.material)return;
     node.material=[node.material].flat().map(material=>{
       originalMaterials.add(material);
-      const copy=material.clone();copy.onBeforeCompile=material.onBeforeCompile;copy.customProgramCacheKey=material.customProgramCacheKey;copy.transparent=true;fadeMaterials.set(copy,material.opacity);return copy;
+      if(copiesBySource.has(material))return copiesBySource.get(material);
+      const copy=cloneFinishMaterial(material);copy.transparent=true;fadeMaterials.set(copy,material.opacity);copiesBySource.set(material,copy);return copy;
     });
     if(node.material.length===1)node.material=node.material[0];
   });
@@ -39,13 +41,12 @@ export async function createConnectedWinnerView(container,{bridge,theme,signal,o
   }
   const snowfall=theme==='christmas'?createChristmasSnow(THREE,scene,{minimum:-3.5,maximum:3.5,near:-3,far:1,height:4,count:55,size:.055}):null;
   if(snowfall){const edge=new THREE.Mesh(new THREE.TorusGeometry(2.22,.045,8,96),material('#e3ece5',{roughness:1}));edge.rotation.x=Math.PI/2;edge.position.y=.16;podium.add(edge);}
-  const lights=new THREE.Group();scene.add(lights);
-  lights.add(new THREE.HemisphereLight('#fff0d4','#405647',2));
-  const key=new THREE.SpotLight('#ffe2ac',85,30,Math.PI/5,.7,1.2);lights.add(key,key.target);
-  key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.bias=-.001;
-  const rim=new THREE.DirectionalLight('#d7eddf',2.3);rim.position.set(-3,3,-3);lights.add(rim);
+  const {lights,key}=bridge.finishLighting||createFinishLights(scene);scene.add(lights);
   const lightLevels=new Map();lights.traverse(node=>{if(node.isLight){lightLevels.set(node,node.intensity);node.intensity=0;}});
   const oldLights=new Map();decor.traverse(node=>{if(node.isLight)oldLights.set(node,node.intensity);});
+  // Keep zero-intensity lights outside the fading set. Hiding lights changes
+  // shader counts and otherwise triggers another compilation during the lap.
+  for(const light of oldLights.keys()){scene.attach(light);if(light.target)scene.attach(light.target);}
   const initialBackground=scene.background.clone(),background=new THREE.Color('#1a3026');
   scene.background=null;renderer.setClearColor(initialBackground,1);
   const initialTorso=animal.torso.rotation.z,initialArms=animal.arms.map(arm=>[arm.upper.rotation.z,arm.lower.rotation.z]);
@@ -75,7 +76,7 @@ export async function createConnectedWinnerView(container,{bridge,theme,signal,o
   function draw(){
     if(disposed||document.hidden||container.dataset.contextLost)return;
     const now=performance.now(),elapsed=clock.sample(now),time=settled||reduced.matches?VICTORY_SECONDS:elapsed;
-    if(now-last>=1000/(time<VICTORY_SECONDS?60:30)||!started){
+    if(time<VICTORY_SECONDS||now-last>=1000/30||!started){
       const pose=victoryPose(time,reduced.matches),join=smooth(clamp(time/1.4));
       if(pose.scenery>.001)arena.animateScenery({...raceFrame,time:raceFrame.sceneTime+elapsed},reduced.matches);
       if(!embedded){

@@ -4,6 +4,7 @@ import { loadRacehorse, makeRacehorseFactory,preloadRacehorse } from './racehors
 import { dirtTexture, letterTexture, shadowTexture } from './textures';
 import { shotAt,cameraBlend,clamp,smooth } from './playback.mjs';
 import {connectedFinishEnabled} from './connected-finish';
+import {warmFinishLighting} from './finish-lighting';
 import {raceTheme} from '../../functions/race-theme.mjs';
 export const preloadTrackView=preloadRacehorse;
 
@@ -37,11 +38,17 @@ export async function createTrackView(container,{theme='classic',appearanceSeed,
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
-  let lastTime,lastFrame,finishAt,finishFrom,finishLook,finishFov,retained=false,released=false;
+  let lastTime,lastFrame,finishAt,finishFrom,finishLook,finishFov,finishShaders,retained=false,released=false;
   const cinematic=cinematicFinish&&connectedFinishEnabled();
   const look=new THREE.Vector3(),target=new THREE.Vector3(),aim=new THREE.Vector3();
   // Compile the horse/gate materials behind the loading screen, not mid-dolly.
-  try{await renderer.compileAsync(scene,camera);}catch(error){dispose();throw error;}
+  try{
+    await renderer.compileAsync(scene,camera);
+    if(cinematic&&!reduced.matches){
+      // Warming is optional: a GPU that rejects it still gets its normal race.
+      try{finishShaders=await warmFinishLighting(renderer,scene,arena.horses[0].root);}catch{}
+    }
+  }catch(error){dispose();throw error;}
   function draw(frame) {
     if(retained||released)return false;
     if (container.dataset.contextLost) return false;
@@ -83,6 +90,7 @@ export async function createTrackView(container,{theme='classic',appearanceSeed,
   function dispose() {if(!retained)release();}
   function release() {
     if(released)return;released=true;
+    finishShaders?.dispose();
     observer.disconnect();
     const resources = new Set();
     for (const root of [scene,asset.model]) root.traverse(node => {
@@ -93,6 +101,7 @@ export async function createTrackView(container,{theme='classic',appearanceSeed,
       }
       if (node.skeleton) resources.add(node.skeleton);
       if (node.isInstancedMesh) resources.add(node);
+      if (node.isLight&&node.shadow) resources.add(node.shadow);
     });
     for (const resource of resources) resource.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',lost);
@@ -105,7 +114,7 @@ export async function createTrackView(container,{theme='classic',appearanceSeed,
     retained=true;observer.disconnect();
     renderer.domElement.removeEventListener('webglcontextlost',lost);
     renderer.domElement.removeEventListener('webglcontextrestored',restored);
-    return {renderer,scene,camera,look:look.clone(),arena,asset,frame:lastFrame,rect:renderer.domElement.getBoundingClientRect(),release};
+    return {renderer,scene,camera,look:look.clone(),arena,asset,finishLighting:finishShaders?.lighting,frame:lastFrame,rect:renderer.domElement.getBoundingClientRect(),release};
   }
   return { draw,dispose,reduceQuality,retainVictory };
 }

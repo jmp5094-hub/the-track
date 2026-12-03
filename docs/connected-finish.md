@@ -11,3 +11,5 @@ The shared crowd and existing winner announcement / payout sequence continue unc
 - The transition is committed separately from the host betting feature, so its commit can also be reverted independently.
 
 The retained scene has one owner, a 10-second unclaimed expiration, and explicit resource disposal on navigation. The original final-frame cover remains the loading fallback. The route handoff never reruns the last roll.
+
+Finish lighting, transparency and shadow shaders are warmed behind the initial race loading cover. Their material references stay alive for the renderer's lifetime; the prepared spotlight and shadow map transfer into the ceremony. Old race lights fade to zero intensity but stay in the scene, avoiding a new shader configuration when the background disappears. Active victory movement renders every animation frame. If warming fails, the normal race and on-demand finish preparation remain available.
