@@ -16,6 +16,7 @@ import {PrivateBetting,PrivateCelebration} from './PrivateBetting';
 import {PrivatePrizeTicket,confirmPrizeRedemption} from './PrivatePrizeTicket';
 import {PrivateHostOdds} from './PrivateHostOdds';
 import {PrivateHostResults} from './PrivateHostResults';
+import {HostBettors} from './HostBettors';
 import {PrivateStage,PrivateGate,PrivateDialog} from './PrivateStage';
 import {PrivateReadyBoard,confirmPrivateStart} from './PrivateReadyBoard';
 import {privateReadiness} from '../../functions/private-ready.mjs';
@@ -108,7 +109,7 @@ function HostNightRoom({race,night,api,accept,onError,error,pending,act,makeHors
   {panel==='next'&&<PrivateDialog title="Next race" onClose={()=>setPanel(null)}><RaceSetup initialRace={race} number={night.roundNumber+1} pending={pending} makeHorses={makeHorses} onSubmit={payload=>{raceAudio.recover();return action('next',{...payload,expectedRound:night.roundNumber});}}/></PrivateDialog>}
   {panel==='manage'&&<PrivateDialog title="Private host controls" onClose={()=>setPanel(null)}><nav className="cast-private-tabs"><button className="cast-button" aria-pressed={tab==='results'} onClick={()=>setTab('results')}>Bets &amp; results</button><button className="cast-button" onClick={()=>setTab('players')}>Players</button><button className="cast-button" onClick={()=>setTab('bets')}>My bets</button><button className="cast-button" onClick={()=>setTab('tickets')}>Prize tickets</button></nav>
     {tab==='players'&&<><p>{night.name}</p><LobbyCode code={night.code}/><details className="night-player-bets"><summary>Players & private bets</summary>{Object.entries(race.members||{}).map(([name,m])=><p key={name}><strong>{name}</strong> · {m.confirmed?Object.entries(m.bets||{}).filter(([,v])=>v>0).map(([id,value])=>horseLabel(id,race.horses?.[id])+' — '+number(value)).join(' · '):'No confirmed bets'}</p>)}</details>{race.entryMode==='auction'&&!race.started&&<PrivateAuction key={race.code} race={race} connected={connected} onAction={(name,payload)=>act(name,{data:payload})}/>} {!night.closed&&(!race.started||race.finished)&&<button className="cast-button" disabled={pending} onClick={()=>{if(window.confirm('Close this room? Everyone can still access their tickets.'))action('end');}}>Close room</button>}</>}
-    {tab==='players'&&<PrivateHostOdds key={race.code} race={race}/>}
+    {tab==='players'&&<><HostBettors key={race.code} race={race} closed={night.closed} pending={pending} connected={connected} act={act}/><PrivateHostOdds key={race.code} race={race}/></>}
     {tab==='players'&&night.roundNumber===1&&!race.started&&!race.finished&&<button className="cast-button private-delete-button" disabled={pending} onClick={()=>{if(window.confirm(`Delete "${night.name}"?\n\nThis removes the unused room for everyone and cancels pending bets and auction bids. Its invite will stop working. This cannot be reopened.`))action('delete');}}>Delete unused room</button>}
     {tab==='results'&&<HostBetHistory api={api} code={night.code} race={race} refresh={refresh}/>}
     {tab==='bets'&&<PrivateBetting key={race.code} race={race} member={member} onWatch={watching=>act('watch',{data:{watching}})} onConfirm={bets=>act('confirm',{data:bets})}/>}

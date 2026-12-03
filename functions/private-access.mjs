@@ -8,7 +8,7 @@ const RESULT_FIELDS=['bets','pot','odds','winner','payout','won','betPayout','ow
 // Older rooms already recorded the creator's UID on their membership. Never
 // recover ownership from a mutable username or the client-writable user index.
 export const privateHostUid=race=>race.hostUid||race.members?.[race.hostUsername]?.uid||null;
-export const privateMemberName=(race,uid)=>uid?Object.entries(race.members||{}).find(([,member])=>member.uid===uid)?.[0]:undefined;
+export const privateMemberName=(race,uid)=>uid?Object.entries(race.members||{}).find(([,member])=>!member.hostManaged&&member.uid===uid)?.[0]:undefined;
 
 export function privateRoomView(race,uid,now=Date.now()) {
   if(!uid)return null;
@@ -20,6 +20,7 @@ export function privateRoomView(race,uid,now=Date.now()) {
   if(isHost&&race.inviteToken)view.inviteToken=race.inviteToken;
   for(const [name,member] of Object.entries(race.members||{})) {
     view.members[name]=isHost||member.uid===uid?pick(member,MEMBER_FIELDS):pick(member,['confirmed','watching','joinedAt']);
+    if(isHost&&member.hostManaged)view.members[name].hostManaged=true;
   }
   if(race.memberResults) {
     view.memberResults=Object.fromEntries(Object.entries(race.memberResults)

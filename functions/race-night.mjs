@@ -7,6 +7,7 @@ import {RACE_FORMATS,validConditions,ENGINE_VERSION} from './race-rules.mjs';
 import {guestName,availableMemberName,validInviteToken} from './private-invites.mjs';
 import {isGuestRequest,requireAccount} from './account-access.mjs';
 import {raceTheme,validateRaceTheme} from './race-theme.mjs';
+import {hostManagedEntry} from './host-managed-bettors.mjs';
 
 const fail=(code,message)=>{throw Object.assign(Error(message),{code});};
 const uidOf=request=>request.auth?.uid||fail('unauthenticated','Sign in or enter your name to join');
@@ -22,7 +23,7 @@ export function nightRaceConfig(input={}){
 export function newNightRound(night,number,config,now){
   const code=night.code+'-'+number;
   return {...config,code,nightCode:night.code,roundNumber:number,hostUid:night.hostUid,hostUsername:night.hostUsername,fundingMode:'private-play-money',created:now,started:false,startedAt:null,finished:false,winner:null,engineVersion:ENGINE_VERSION,seed:randomBytes(4).readUInt32LE(0),
-    members:Object.fromEntries(Object.entries(night.members).map(([name,m])=>[name,{uid:m.uid,isGuest:m.isGuest===true,joinedAt:now,bets:{},pot:0,confirmed:false,watching:m.uid===night.hostUid}]))};
+    members:Object.fromEntries(Object.entries(night.members).map(([name,m])=>[name,{uid:m.uid,isGuest:m.isGuest===true,...(m.hostManaged?{hostManaged:true}:{}),joinedAt:now,bets:{},pot:0,confirmed:false,watching:m.uid===night.hostUid}]))};
 }
 export function nightRoundView(race,uid,now){
   const view=privateRoomView(race,uid,now);if(!view)return null;
@@ -59,7 +60,7 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
   const membershipRef=(uid,code)=>db.doc(`privateNightMemberships/${uid}/nights/${code}`);
   async function syncMemberships(night,remove=false){
     remove=remove||night.deletedAt!==undefined;
-    const members=Object.values(night.members||{});
+    const members=Object.values(night.members||{}).filter(member=>!member.hostManaged);
     for(let start=0;start<members.length;start+=400){const batch=db.batch();for(const member of members.slice(start,start+400)){const ref=membershipRef(member.uid,night.code);if(remove)batch.delete(ref);else batch.set(ref,{created:night.created});}await batch.commit();}
   }
   async function response(code,uid){
@@ -104,12 +105,14 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
     async act(request){
       const user=await profile(request),{code,action,payload={}}=request.data||{};
       if(!payload||typeof payload!=='object'||Array.isArray(payload))fail('invalid-argument','Invalid private room request');
-      if(!validCode(code)||!['create','continue','delete','join','next','end','sound','resetDisplay','start','confirm','watch','openAuction','auctionBid','settle','redeem'].includes(action))fail('invalid-argument','Invalid private room request');
-      if(['create','continue','delete','next','end','sound','resetDisplay','start','openAuction'].includes(action))requireAccount(request);
+      const manual=['manualAdd','manualConfirm','manualWatch'].includes(action);
+      if(!validCode(code)||!['create','continue','delete','join','next','end','sound','resetDisplay','start','confirm','watch','openAuction','auctionBid','settle','redeem','manualAdd','manualConfirm','manualWatch'].includes(action))fail('invalid-argument','Invalid private room request');
+      if(manual||['create','continue','delete','next','end','sound','resetDisplay','start','openAuction'].includes(action))requireAccount(request);
       const config=['create','continue','next'].includes(action)?nightRaceConfig(payload.race):null;
       if(action==='create'&&(typeof payload.name!=='string'||!payload.name.trim()||payload.name.length>100))fail('invalid-argument','Enter a name for your private room');
       // Generate capabilities outside retries; no client can choose a host or display token.
       const invite=['create','continue'].includes(action)?token():null,display=['create','continue','resetDisplay'].includes(action)?token():null;
+      const entryUid=action==='manualAdd'?'host-entry-'+randomBytes(16).toString('hex'):null;
       let alreadyRedeemed=false;
       await db.runTransaction(async tx=>{
         const nr=db.doc('privateNights/'+code),ns=await tx.get(nr);let night=ns.data(),now=clock();
@@ -149,7 +152,7 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
           if(!race.started&&!race.finished){race.members[name]={uid:user.uid,isGuest:user.isGuest,bets:{},pot:0,confirmed:false,joinedAt:now};tx.set(rr,{number:night.roundNumber,races:{[race.code]:race}});}return;
         }
         if(!memberName)fail('permission-denied','This private room is private');
-        if(['next','end','sound','resetDisplay','start','openAuction'].includes(action)&&!host)fail('permission-denied','Only the host can do that');
+        if((manual||['next','end','sound','resetDisplay','start','openAuction'].includes(action))&&!host)fail('permission-denied','Only the host can do that');
         if(action==='sound'){if(!['tv','phones'].includes(payload.output))fail('invalid-argument','Choose TV or phones');tx.update(nr,{soundOutput:payload.output});return;}
         if(action==='resetDisplay'){tx.update(nr,{displayToken:display});return;}
         const number=action==='redeem'?payload.roundNumber:night.roundNumber;
@@ -168,6 +171,11 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
         if(action==='end'){if(race.started&&!race.finished)fail('failed-precondition','Let the race finish first');tx.update(nr,{closed:true});return;}
         if(night.closed&&!['redeem','settle'].includes(action))fail('failed-precondition','This private room has ended');
         if(action!=='redeem'&&payload.roundNumber!==number)fail('failed-precondition','A new race has opened. Refresh before placing an entry.');
+        if(manual){
+          hostManagedEntry({night,race,uid:user.uid,action,data:payload.data,now,entryUid});
+          if(action==='manualAdd')tx.set(nr,night);
+          tx.set(rr,{number,races:{[race.code]:race}});return;
+        }
         // Reuse the tested private auction, finance, race and redemption rules in
         // this same transaction; every round gets its own document and receipts.
         const store=createRaceStore({ref:(collection,id)=>collection==='global'&&id==='privateRaces'?rr:db.doc(collection+'/'+id),transact:fn=>fn({get:ref=>tx.get(ref),set:(ref,value)=>tx.set(ref,ref.path===rr.path?{...value,number}:value)})},{clock});
