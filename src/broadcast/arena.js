@@ -202,7 +202,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
 
   const horses = Array.from({length:6},(_,id)=>runner(id));
   const surface=createTrackSurface(T,scene,shadowTexture,theme),trackside=createTracksideLife(T,scene);
-  function pose(frame, live, reduced) {
+  function animateScenery(frame,reduced){
     const elapsed = frame.time;
     christmas?.update(elapsed,reduced);
     const pressure=smooth(clamp((3.5-(frame.goal-Math.max(...frame.active.map(id=>frame.progress[id]))))/2));
@@ -231,6 +231,10 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
         positions.needsUpdate=true;fabric.computeVertexNormals();
       }
     }
+    if(rainfall.visible){for(let i=0;i<240;i++){const n=i*6,x=COURSE_MIN+(i*17.31)%100,y=12-((elapsed*9+i*.71)%12),z=-8+(i*7.37)%16;rainPositions.set([x,y,z,x-.12,y-.65,z],n);}rainGeometry.attributes.position.needsUpdate=true;}
+  }
+  function pose(frame,live,reduced){
+    const elapsed=frame.time;
     finishGroup.position.x=frame.finishX-TRACK_FINISH;
     gateGroup.position.x=frame.startX-LEADER_START;
     gateGroup.visible=!frame.roundTrip||frame.shot!=='wire';
@@ -256,7 +260,7 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
       warm.intensity=weather==='sunny'?2.7:1.2;sky.intensity=weather==='fog'?2.15:1.72;rim.intensity=weather==='sunny'?1.45:1.1;
     }
     rainfall.visible=weather==='rain'&&!reduced;
-    if(rainfall.visible){for(let i=0;i<240;i++){const n=i*6,x=COURSE_MIN+(i*17.31)%100,y=12-((elapsed*9+i*.71)%12),z=-8+(i*7.37)%16;rainPositions.set([x,y,z,x-.12,y-.65,z],n);}rainGeometry.attributes.position.needsUpdate=true;}
+    animateScenery(frame,reduced);
     const open=smooth(clamp((frame.time-(frame.launchAt??GO)+.11)/.31));
     for(const {hinge,direction} of gates)hinge.rotation.y=-direction*open*Math.PI*.53;
     horses.forEach((animal,i) => {
@@ -280,5 +284,5 @@ export function buildArena(T, scene, { dirtCanvas, letterCanvas, shadowCanvas, h
     surface.update(frame,horses,horses.map(animal=>animal.rig.feet()),reduced||!live);
     trackside.update(frame,reduced);
   }
-  return {pose,horses,surface,trackside};
+  return {pose,animateScenery,horses,surface,trackside};
 }

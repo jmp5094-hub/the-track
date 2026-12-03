@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { buildArena } from './arena';
 import { loadRacehorse, makeRacehorseFactory,preloadRacehorse } from './racehorse';
 import { dirtTexture, letterTexture, shadowTexture } from './textures';
-import { shotAt,cameraBlend } from './playback.mjs';
+import { shotAt,cameraBlend,clamp,smooth } from './playback.mjs';
+import {connectedFinishEnabled} from './connected-finish';
 import {raceTheme} from '../../functions/race-theme.mjs';
 export const preloadTrackView=preloadRacehorse;
 
-export async function createTrackView(container,{theme='classic',appearanceSeed}={}) {
+export async function createTrackView(container,{theme='classic',appearanceSeed,cinematicFinish=false}={}) {
   theme=raceTheme(theme);
   const asset = await loadRacehorse();
-  const renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.03;
@@ -36,11 +37,13 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
   const observer = new ResizeObserver(resize);
   observer.observe(container);
   resize();
-  let lastTime;
+  let lastTime,lastFrame,finishAt,finishFrom,finishLook,finishFov,retained=false,released=false;
+  const cinematic=cinematicFinish&&connectedFinishEnabled();
   const look=new THREE.Vector3(),target=new THREE.Vector3(),aim=new THREE.Vector3();
   // Compile the horse/gate materials behind the loading screen, not mid-dolly.
   try{await renderer.compileAsync(scene,camera);}catch(error){dispose();throw error;}
   function draw(frame) {
+    if(retained||released)return false;
     if (container.dataset.contextLost) return false;
     const shot = shotAt(frame,camera.aspect,reduced.matches);
     target.set(...shot.from);aim.set(...shot.at);
@@ -49,6 +52,27 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
     camera.fov = shot.fov;
     camera.updateProjectionMatrix();
     arena.pose({...frame,time:frame.sceneTime},true,reduced.matches);
+    if(cinematic&&frame.done&&!reduced.matches){
+      if(finishAt===undefined){finishAt=frame.sceneTime;finishFrom=camera.position.clone();finishLook=look.clone();finishFov=camera.fov;}
+      const age=Math.max(0,frame.sceneTime-finishAt),zoom=smooth(clamp(age/2.2));
+      const horse=arena.horses[frame.winner],direction=frame.directions?.[frame.winner]<0?-1:1;
+      // Only the official winner takes this ceremonial run beyond the wire.
+      const travel=2.4*smooth(clamp(age/3.4));
+      horse.root.position.x+=direction*travel;
+      horse.root.rotation.y=direction<0?Math.PI:0;
+      horse.motion.position.y=0;horse.motion.rotation.z=0;
+      horse.followRing.visible=false;
+      horse.pin.material.opacity=1-zoom*.9;
+      horse.rig.sample(frame.sceneTime,frame.progress[frame.winner]+travel/6,horse.jockey,true,{blend:smooth(clamp(age/.45))});
+      horse.poseReins(smooth(clamp(age/.45)));
+      const fit=Math.max(7.4,2.8/(Math.tan(Math.PI/10)*camera.aspect));
+      const close=horse.root.position.clone().add(new THREE.Vector3(direction*.447,.224,direction*.894).multiplyScalar(fit));
+      close.y+=1.1;
+      camera.position.copy(finishFrom).lerp(close,zoom);
+      look.copy(finishLook).lerp(horse.root.position.clone().add(new THREE.Vector3(0,1.1,0)),zoom);
+      camera.fov=THREE.MathUtils.lerp(finishFov,36,zoom);camera.lookAt(look);camera.updateProjectionMatrix();
+      lastFrame={...frame,ceremonyTravel:travel,ceremonyBlend:smooth(clamp(age/.45))};
+    }else{finishAt=undefined;lastFrame=frame;for(const horse of arena.horses)horse.pin.material.opacity=1;}
     renderer.render(scene,camera);
   }
   function reduceQuality(){
@@ -56,7 +80,9 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
     if(ratio===renderer.getPixelRatio())return;
     renderer.setPixelRatio(ratio);container.dataset.renderScale=String(ratio);
   }
-  function dispose() {
+  function dispose() {if(!retained)release();}
+  function release() {
+    if(released)return;released=true;
     observer.disconnect();
     const resources = new Set();
     for (const root of [scene,asset.model]) root.traverse(node => {
@@ -74,5 +100,12 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
     renderer.dispose();
     renderer.domElement.remove();
   }
-  return { draw,dispose,reduceQuality };
+  function retainVictory(){
+    if(!cinematic||reduced.matches||!lastFrame?.done||released||container.dataset.contextLost)return null;
+    retained=true;observer.disconnect();
+    renderer.domElement.removeEventListener('webglcontextlost',lost);
+    renderer.domElement.removeEventListener('webglcontextrestored',restored);
+    return {renderer,scene,camera,look:look.clone(),arena,asset,frame:lastFrame,rect:renderer.domElement.getBoundingClientRect(),release};
+  }
+  return { draw,dispose,reduceQuality,retainVictory };
 }

@@ -9,6 +9,7 @@ import {useVictorySound} from './useVictorySound';
 import {useStadiumAmbience} from './useStadiumAmbience';
 import {VICTORY_CROWD,CIRCLE_CROWD} from './stadium-ambience.mjs';
 import {claimFinishHandoff} from './finish-transition';
+import {takeConnectedFinish} from './connected-finish';
 import './winner-circle.css';
 
 const shown=new Set();
@@ -36,9 +37,22 @@ function WinnerPresentation({winner,name,raceName,owner,theme,race,announce=fals
     const deadline=setTimeout(()=>{controller.abort();view?.dispose();handoff.ready();setPhase('circle');callback.current?.();},10000);
     import('./winner-view').then(async({createWinnerView})=>{
       if(controller.signal.aborted)return;
-      view=await createWinnerView(container,{winner,theme:selectedTheme,appearanceSeed,signal:controller.signal,celebrate:procession,
+      const bridge=takeConnectedFinish(appearanceSeed);
+      const connected=bridge&&procession;
+      if(bridge&&!connected)bridge.release();
+      const options={bridge,winner,theme:selectedTheme,appearanceSeed,signal:controller.signal,celebrate:procession,
         onStart:()=>{if(controller.signal.aborted)return;clearTimeout(deadline);handoff.ready();setPhase('victory-run');shown.add(seenKey);if(shown.size>100)shown.delete(shown.values().next().value);try{sessionStorage.setItem(seenKey,'1');}catch{}},
-        onSettled:()=>{clearTimeout(deadline);settled();}});
+        onSettled:()=>{clearTimeout(deadline);settled();}};
+      if(connected){
+        try{
+          const {createConnectedWinnerView}=await import('./connected-winner-view');
+          if(controller.signal.aborted){bridge.release();return;}
+          view=await createConnectedWinnerView(container,options);
+        }catch{
+          bridge.release();container.closest('.winner-circle')?.classList.remove('is-connecting');
+          if(!controller.signal.aborted)view=await createWinnerView(container,options);
+        }
+      }else view=await createWinnerView(container,options);
       if(controller.signal.aborted)view?.dispose();
     }).catch(()=>{clearTimeout(deadline);settled();});
     return()=>{clearTimeout(deadline);controller.abort();view?.dispose();handoff.release();};
