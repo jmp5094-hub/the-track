@@ -128,3 +128,7 @@ body .track-broadcast.is-expanded .tv-video{height:100%;max-height:none;min-heig
 .tv-track-loading>span{color:#e4c48b;font-size:11px;letter-spacing:.2em;text-transform:uppercase}
 .tv-track-loading>strong{font:500 clamp(22px,4vw,40px)/1.2 var(--track-display,Georgia)}
 .tv-track-loading>div{display:flex;gap:7px}.tv-track-loading b{display:grid;place-items:center;width:28px;height:34px;border-radius:5px;background:var(--silk);color:#13251c;font:700 17px var(--track-ui,sans-serif)}
+.tv-view-recovery{position:absolute;z-index:6;left:12px;right:12px;bottom:12px;display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 12px;border:1px solid #bcaa7c;border-radius:8px;background:#15271ff5;color:#f5eddc;font:13px/1.4 var(--track-ui,sans-serif)}
+.tv-view-recovery button{flex:none;border:1px solid #e4c48b;border-radius:6px;padding:10px 14px;min-height:40px;background:#e4c48b;color:#182a20;font:600 13px var(--track-ui,sans-serif);cursor:pointer}
+.tv-view-recovery button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-width:480px){.tv-view-recovery{left:6px;right:6px;bottom:6px;font-size:11px;gap:8px;padding:7px}.tv-view-recovery button{padding:9px}}

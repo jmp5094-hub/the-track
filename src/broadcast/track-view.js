@@ -14,6 +14,7 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.03;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.65));
+  container.dataset.renderScale=String(renderer.getPixelRatio());
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(45,2,.07,400);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -40,7 +41,7 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
   // Compile the horse/gate materials behind the loading screen, not mid-dolly.
   try{await renderer.compileAsync(scene,camera);}catch(error){dispose();throw error;}
   function draw(frame) {
-    if (container.dataset.contextLost) return;
+    if (container.dataset.contextLost) return false;
     const shot = shotAt(frame,camera.aspect,reduced.matches);
     target.set(...shot.from);aim.set(...shot.at);
     const amount=cameraBlend(frame,lastTime,reduced.matches);lastTime=frame.sceneTime;
@@ -49,6 +50,11 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
     camera.updateProjectionMatrix();
     arena.pose({...frame,time:frame.sceneTime},true,reduced.matches);
     renderer.render(scene,camera);
+  }
+  function reduceQuality(){
+    const ratio=Math.max(.75,renderer.getPixelRatio()-.25);
+    if(ratio===renderer.getPixelRatio())return;
+    renderer.setPixelRatio(ratio);container.dataset.renderScale=String(ratio);
   }
   function dispose() {
     observer.disconnect();
@@ -68,5 +74,5 @@ export async function createTrackView(container,{theme='classic',appearanceSeed}
     renderer.dispose();
     renderer.domElement.remove();
   }
-  return { draw,dispose };
+  return { draw,dispose,reduceQuality };
 }

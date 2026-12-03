@@ -30,6 +30,7 @@ import { buildPlayback, FIRST_ROLL } from "./broadcast/playback.mjs";
 import broadcastVoice from "./broadcast/voice.json";
 import "./track-theme.css";
 import {LobbyView,RaceEntryView,RaceResultView} from "./site/RaceViews";
+import {PrivatePrizeTicket,confirmPrizeRedemption} from './site/PrivatePrizeTicket';
 import {AuctionView} from "./site/AuctionView";
 import { getCoatIndex, getCoatName } from "./data/horse-coats.mjs";
 import { initializeApp } from "firebase/app";
@@ -4273,7 +4274,7 @@ function PrivatePrizeTickets({race,user,onUpdate}) {
   const tickets=Object.entries(race.memberResults||{}).filter(([,result])=>result.payout>0);
   const redeem=async name=>{
     if(pendingRef.current||race.redemptions?.[name])return;
-    if(!window.confirm(`Mark ${name}'s ticket for ${race.name} as redeemed?\n\nConfirm only after the prize has been collected. This cannot be undone.`))return;
+    if(!confirmPrizeRedemption(race,name))return;
     pendingRef.current=true;setPending(name);setNotice(null);
     try{
       const result=await raceStore.privateRace(user,race.code,'redeem',{memberName:name});
@@ -4288,17 +4289,7 @@ function PrivatePrizeTickets({race,user,onUpdate}) {
   return <section className="track-prize-tickets" aria-label="Prize redemption">
     <h3>{race.isHost?'Winning prize tickets':'Your winning ticket'}</h3>
     {notice&&<p role={notice.ok?'status':'alert'} className={notice.ok?'track-prize-success':'track-prize-error'}>{notice.text}</p>}
-    {tickets.map(([name,result])=>{
-      const receipt=race.redemptions?.[name];
-      return <article className={`track-prize-ticket${receipt?' is-redeemed':''}`} key={name} aria-label={`${receipt?'Redeemed ticket':'Prize ticket'} for ${name}`}>
-        <div className="track-prize-ticket-heading"><strong>{name}{name===race.viewerName?' (you)':''}</strong><span>{receipt?'✓ Redeemed':'Ready to collect'}</span></div>
-        {receipt?<p>Prize collected · {new Date(receipt.redeemedAt).toLocaleString()} · confirmed by {receipt.redeemedByRole==='host'?'host':'player'}</p>:<>
-          <div className="track-prize-amount">{fmt2(result.payout)} <span>play-money credits</span></div>
-          <p>Show this winning ticket to the host to collect your prize.</p>
-          <button className="track-primary" disabled={pending!==null} onClick={()=>redeem(name)}>{pending===name?'Saving…':'Mark redeemed'}</button>
-        </>}
-      </article>;
-    })}
+    {tickets.map(([name,result])=><PrivatePrizeTicket key={name} race={race} name={name} result={result} receipt={race.redemptions?.[name]} busy={pending!==null} saving={pending===name} onRedeem={redeem}/>)}
   </section>;
 }
 
@@ -4343,6 +4334,10 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
       <div style={{color:"#c4cbb7",fontSize:11,letterSpacing:3,marginBottom:8}}>{rt.icon} {pr.name.toUpperCase()} · PRIVATE PLAY MONEY</div>
       <p className="track-private-money-note">{PRIVATE_MONEY_NOTICE}</p>
 
+      <div className="track-prize-payout">
+        {refreshError&&<p role="status">Reconnecting to update ticket status…</p>}
+        <PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/>
+      </div>
       <PrivateCelebration race={{...pr,winner}} result={myResult}/>
 
       {pr.entryMode==='auction'&&<p className="track-private-money-note">Auction pool: {fmt2(pr.auction?.pot||0)} credits · Betting pool: {fmt2(totalPool)} credits</p>}
@@ -4362,11 +4357,6 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
             {myResult.pot>0&&<div style={{color:"#c4cbb7",marginTop:6,fontSize:13}}>{fmt2(myResult.pot)} play-money credits entered · no return</div>}
           </>
         )}
-      </div>
-
-      <div className="track-prize-payout">
-        {refreshError&&<p role="status">Reconnecting to update ticket status…</p>}
-        <PrivatePrizeTickets race={pr} user={user} onUpdate={setPrivateRoom}/>
       </div>
 
       {pr.entryMode==='auction'&&<div className="track-private-result-ownership"><h3>Horse owners</h3>{Object.entries(pr.auction?.owners||{}).map(([id,owner])=><p key={id}><strong>{horseLabel(id,pr.horses?.[id])}</strong> · {owner?owner.username:'No owner'}</p>)}</div>}

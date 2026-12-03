@@ -87,6 +87,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const choose=id=>{setLocalFollow(id);savePreference(savedKey,id);onFollow?.(id);};
   const [viewMode,setViewMode]=useState(()=>shared?(hostPresentation?'field':'board'):readPreference('track-view',window.matchMedia('(prefers-reduced-motion: reduce)').matches?'board':'field')==='board'?'board':'field');
   const [viewStatus,setViewStatus]=useState('loading');
+  const [viewAttempt,setViewAttempt]=useState(0);
   const [compact,setCompact]=useState(()=>window.matchMedia(COMPACT_RACE).matches);
   const [expanded,setExpanded]=useState(!replay&&!shared),[runnersOpen,setRunnersOpen]=useState(false);
   const runnersId=useId();
@@ -146,11 +147,12 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   useEffect(()=>{
     if(viewMode==='board'){setViewStatus('board');return;}
     let cancelled=false;viewPresented.current=false;setViewStatus('loading');
+    delete container.current.dataset.contextLost;
     import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme,appearanceSeed})).then(scene=>{
       if(cancelled){scene.dispose();return;}view.current=scene;
     }).catch(()=>{if(!cancelled)setViewStatus('fallback');});
     return()=>{cancelled=true;view.current?.dispose();view.current=null;};
-  },[viewMode,theme,appearanceSeed]);
+  },[viewMode,theme,appearanceSeed,viewAttempt]);
 
   useEffect(()=>{
     if(!playback)return;
@@ -218,9 +220,11 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       const contextLost=container.current?.dataset.contextLost==='true';
       const ui=[frame.countdown,frame.index,faceTick,frame.revealed,frame.exact.join(','),frame.progress.map(p=>p.toFixed(1)).join(','),frame.tiePending,frame.rollOffIn,frame.done,frame.shot,cueTag,frame.follow,contextLost,paused].join('|');
       if(ui!==lastPaint){lastPaint=ui;setDisplay({...frame,dice,contextLost,paused});}
-      try{if(view.current){view.current.draw(frame);if(!viewPresented.current){viewPresented.current=true;setViewStatus('ready');}}}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
+      try{if(view.current){const painted=view.current.draw(frame);if(painted!==false&&!viewPresented.current){viewPresented.current=true;setViewStatus('ready');}}}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
       if(document.visibilityState==='visible'&&delta>.085&&delta<.5&&view.current)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
-      if(slowFrames>40){setViewMode('board');setViewStatus('fallback');slowFrames=0;}
+      // Casting and busy PCs can miss frames without losing their 3D renderer.
+      // Reduce resolution in place; never replace the host's race with the board.
+      if(slowFrames>40){view.current?.reduceQuality();slowFrames=0;}
       const key=frame.index+':'+frame.settled+':'+frame.done+':'+version;
       if(key!==lastFrameKey){lastFrameKey=key;s.onFrame?.(frame);}
       if(elapsed>=playback.end+playback.endHold&&!finished){
@@ -251,6 +255,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   const leaderLeft=frame?frame.goal-Math.max(...frame.active.map(id=>frame.exact[id])):spaces;
   const flat=viewMode==='board'||viewStatus==='fallback'||frame?.contextLost;
   const loading=!flat&&viewStatus!=='ready';
+  const recovery=viewMode!=='board'&&flat&&<div className="tv-view-recovery" role="status"><span>3D view interrupted. The race is still live.</span><button type="button" onClick={()=>{setViewStatus('loading');setViewAttempt(attempt=>attempt+1);}}>Restore 3D</button></div>;
   const loadingView=loading&&<div className="tv-track-loading" role="status"><span>At The Track</span><strong>{frame?.index>=0?'Joining the race…':'Horses at the gate'}</strong><div aria-hidden="true">{SILKS.map((color,id)=><b key={id} style={{'--silk':color}}>{id+1}</b>)}</div></div>;
   const stageLayout=true;
   const openingText=frame?.index<0&&!frame?.countdown?(frame.launched?"And they're off!":'At the gate. Ready for the start.'):null;
@@ -260,6 +265,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       {hostPresentation&&<div ref={container} className="tv-viewport" aria-hidden="true"/>}
       {hostPresentation&&loadingView}
       {frame&&flat&&<div className="cast-board"><RaceField {...{frame,names}} follow={-1} flat interactive={false}/></div>}
+      {hostPresentation&&recovery}
       {frame?.tiePending&&<div className="cast-tie" role="status"><strong>We have a tie!</strong><span>{frame.tieActive.map(i=>names[i]).join(' + ')}</span><span>{frame.tieSpaces}-space roll-off · Only matching numbers move</span><b>Starts in {frame.rollOffIn}s</b></div>}
       {frame?.done&&hostPresentation&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult}/>}
     </div><aside className="cast-roll"><DiceTray {...{frame,roll,magic}} follow={-1}/><div className="cast-call"><strong>{frame?.cue?.text||(frame?.tiePending?'We have a tie!':frame?.rolling?'Here come the dice…':frame?.done?names[frame.winner]+' wins.':'The field is ready.')}</strong><p>{summary}</p></div></aside></div>
@@ -286,6 +292,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       {loadingView}
       {stageLayout&&<div className="tv-overlay-dice"><DiceTray {...{frame,roll,magic,follow}}/></div>}
       {frame&&flat&&<div className="tv-board-scene"><span>{viewStatus==='loading'&&viewMode!=='board'?'Preparing trackside view':'The course'} · {frame.goal} fixed spaces</span><RaceField {...{frame,names,follow}} onFollow={choose} flat/></div>}
+      {recovery}
       {!flat&&<div className="tv-shot-label">{frame?.tiebreak?`${frame.tieSpaces}-space tiebreak`:frame?.shot==='wire'?'At the wire':frame?.shot==='contest'?'The lead changes':frame?.shot==='gate'?'At the gate':'Trackside'}</div>}
       {frame?.tiePending&&<div className="tv-announcement" role="status">We have a tie!<b>{frame.tieActive.map(i=>names[i]).join(' + ')}</b><span>{frame.tieSpaces}-space roll-off · Only matching numbers move</span><span>Dice resume in {frame.rollOffIn}s</span></div>}
       {(!flat||stageLayout)&&frame?.done&&<WinnerRibbon winner={frame.winner} name={names[frame.winner]} dice={frame.roll.dice} historical={frame.historicalResult} onReplay={onReplayWinningRoll}/>}

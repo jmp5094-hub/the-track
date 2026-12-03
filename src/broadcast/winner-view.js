@@ -26,9 +26,10 @@ export async function createWinnerView(container,{winner,theme,signal,appearance
   const asset=await loadRacehorse();
   if(signal.aborted){release(asset.model);return null;}
   const scene=new THREE.Scene();
-  let renderer,observer,frame=0,disposed=false,started=false,settled=false,compiled=false,interrupted=false;
+  let renderer,observer,frame=0,disposed=false,started=false,settled=false,compiled=false,compiling=false,released=false,interrupted=false;
   const clock=createVictoryClock();
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const releaseResources=()=>{if(released)return;released=true;release(scene,asset.model);renderer?.dispose();};
   const dispose=()=>{
     if(disposed)return;
     disposed=true;cancelAnimationFrame(frame);observer?.disconnect();
@@ -37,7 +38,9 @@ export async function createWinnerView(container,{winner,theme,signal,appearance
     renderer?.domElement.removeEventListener('webglcontextlost',lost);
     renderer?.domElement.removeEventListener('webglcontextrestored',restored);
     signal.removeEventListener('abort',dispose);
-    release(scene,asset.model);renderer?.dispose();renderer?.domElement.remove();
+    // Shader readiness checks still need their materials after leaving this view.
+    // Remove the canvas now, then release GPU resources when compilation settles.
+    if(!compiling)releaseResources();renderer?.domElement.remove();
     delete container.dataset.ready;
   };
   let draw=()=>{};
@@ -118,7 +121,8 @@ export async function createWinnerView(container,{winner,theme,signal,appearance
     container.append(renderer.domElement);
     document.addEventListener('visibilitychange',resume);reduced.addEventListener('change',resume);
     observer=new ResizeObserver(resize);observer.observe(container);resize();
-    await renderer.compileAsync(scene,camera);
+    compiling=true;
+    try{await renderer.compileAsync(scene,camera);}finally{compiling=false;if(disposed)releaseResources();}
     if(signal.aborted){dispose();return null;}
     compiled=true;resume();
     return {dispose};

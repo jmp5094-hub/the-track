@@ -41,6 +41,6 @@ export function PrivateCelebration({race,result,display=false}){
   return <WinnerCircle race={race} announce={race.isHost===true} winner={winner} name={race.horses?.[winner]} raceName={race.name} theme={race.theme} compact={!display}
     owner={race.entryMode==='auction'?race.auction?.owners?.[winner]?.username:undefined}
     label={won?'Your winning celebration':'Race winner'}>
-    {won&&<><p><strong>Your ticket won!</strong></p><p>Your prize <strong>{amount(result.payout)}</strong></p><small>Show your winning ticket to the host below.</small></>}
+    {won&&<><p><strong>Your ticket won!</strong></p><p>Your prize <strong>{amount(result.payout)}</strong></p></>}
   </WinnerCircle>;
 }
