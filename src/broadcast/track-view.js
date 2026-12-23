@@ -8,9 +8,9 @@ import {warmFinishLighting} from './finish-lighting';
 import {raceTheme} from '../../functions/race-theme.mjs';
 export const preloadTrackView=preloadRacehorse;
 
-export async function createTrackView(container,{theme='classic',appearanceSeed,cinematicFinish=false,names,raceName,condition}={}) {
+export async function createTrackView(container,{theme='classic',appearanceSeed,cinematicFinish=false,names,raceName,condition,runFor}={}) {
   theme=raceTheme(theme);
-  if(theme==='3d'){const {createRace3D}=await import('./race-3d/view');return createRace3D(container,{appearanceSeed,names,raceName,condition});}
+  if(theme==='3d'){const {createRace3D}=await import('./race-3d/view');return createRace3D(container,{appearanceSeed,names,raceName,condition,runFor});}
   const asset = await loadRacehorse();
   const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   renderer.outputColorSpace = THREE.SRGBColorSpace;

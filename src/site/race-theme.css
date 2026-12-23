@@ -86,3 +86,9 @@
 .is-host-race[data-race-theme="3d"]:not(.is-board-fallback):has(.cast-tie) .cast-race-caption{display:none}
 @keyframes race-3d-notice{from{opacity:0}to{opacity:1}}
 @media(orientation:portrait){.is-host-race[data-race-theme="3d"]:not(.is-board-fallback) .cast-tie{bottom:130px;max-width:92%}}
+
+.race-3d-photo{position:absolute;z-index:3;top:76px;right:var(--cast-edge,14px);width:clamp(170px,27%,400px);margin:0;background:#f6f1e4;border:5px solid #f6f1e4;border-radius:4px;box-shadow:0 14px 34px #0009;color:#17241c;animation:race-3d-notice .3s both}
+.race-3d-photo[hidden]{display:none}
+.race-3d-photo canvas{display:block;width:100%!important;height:auto!important;aspect-ratio:16/9}
+.race-3d-photo figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:6px 5px 3px;font-size:clamp(12px,1.05vw,16px);line-height:1.3}
+@media(orientation:portrait){.race-3d-photo{width:46%}}

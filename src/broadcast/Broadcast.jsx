@@ -128,7 +128,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   }
   const container=useRef(null),view=useRef(null),viewPresented=useRef(false),audio=useRef({}),settings=useRef({});
   useEffect(()=>{clearFinishHandoff();clearConnectedFinish();},[appearanceSeed]);
-  settings.current={names,raceName:race.name,onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady,audioRunning:audioState.running};
+  settings.current={runFor:playback.end-playback.sample(-1).launchAt,names,raceName:race.name,onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady,audioRunning:audioState.running};
   function stopVoice(){const source=audio.current.source;if(source){try{source.stop();}catch{}audio.current.source=null;}}
   function prepareAudio(){
     try{
@@ -149,7 +149,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     if(viewMode==='board'){setViewStatus('board');return;}
     let cancelled=false;viewPresented.current=false;setViewStatus('loading');
     delete container.current.dataset.contextLost;
-    import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme,appearanceSeed,cinematicFinish:presentation!=='guest'&&(!replay||exhibition),names:settings.current.names,raceName:settings.current.raceName,condition:race.condition})).then(scene=>{
+    import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme,appearanceSeed,cinematicFinish:presentation!=='guest'&&(!replay||exhibition),names:settings.current.names,raceName:settings.current.raceName,condition:race.condition,runFor:settings.current.runFor})).then(scene=>{
       if(cancelled){scene.dispose();return;}view.current=scene;
     }).catch(()=>{if(!cancelled)setViewStatus('fallback');});
     return()=>{cancelled=true;view.current?.dispose();view.current=null;};
