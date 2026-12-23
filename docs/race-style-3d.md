@@ -7,6 +7,9 @@ A third private-race theme beside Classic and Christmas. It changes only how a r
 - **Host screen:** guests keep the numbered board, as with the other themes.
 - **Code:** `src/broadcast/race-3d/`, loaded only when the theme is used. `view.js` has the same contract as the classic view: it draws snapshots of the shared race clock. `motion.mjs` holds the staging maths and is covered by `race-3d.test.mjs`.
 - **Finish:** the wire stands at the end of space 12 (space 2 in a roll-off). The move to space 13 carries the winner through it. That move plays in slow motion, spilling into the pause the site already holds after a result; the horse is always through the wire before the official end.
+- **Setting:** a big-race afternoon on an original course (no real track's landmarks or names). The gate position varies so every race ends in front of the grandstand.
+- **Cameras:** mostly the tracking shot, with rail, head-on and high cutaways between rolls. Coverage stays wide on portrait screens, in roll-offs, with reduced motion and once the leader is within three spaces.
+- **Photo finish:** a second camera standing on the wire takes the picture as the winner's nose reaches it. The caption names the winner only after the official result.
 - **Horses and names:** coats and markings come from `horse-appearance.mjs`, so betting portraits, race and winner's circle agree. Names come from the race.
 
 ## Going live

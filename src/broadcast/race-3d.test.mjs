@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {simulateV4} from '../../functions/race-rules.mjs';
 import {buildPlayback,MOVE,MOVE_END} from './playback.mjs';
-import {decidingMove,boardPositions,wireAt,noseAt,ground,PACE} from './race-3d/motion.mjs';
+import {decidingMove,boardPositions,wireAt,noseAt,ground,gateAt,PACE} from './race-3d/motion.mjs';
 
 const play=(condition,seed)=>{const history={...simulateV4('standard',condition,seed),openingSeconds:4};return{history,run:buildPlayback(history,3500,13,3,{},'standard',condition)};};
 const stage=(run,rolls,time)=>{const frame=run.sample(time),move=decidingMove(frame,rolls);return{frame,move,...boardPositions(frame,rolls,move)};};
@@ -43,4 +43,15 @@ test('a roll-off restarts only the tied horses, with beaten runners out of the p
 test('the course moves by the race clock alone, with no jump at launch',()=>{
   assert.equal(ground(-5),0);assert.equal(ground(0),0);let last=0;
   for(let t=.05;t<8;t+=.05){const next=ground(t);assert.ok(next>=last&&next-last<=PACE*.05+1e-6);last=next;}
+});
+
+test('the gate is placed so races of any length end in front of the stand',()=>{
+  const lap=2*230+2*Math.PI*74,stand=230;
+  for(const condition of ['sunny','rain','fog'])for(let seed=0;seed<300;seed++){
+    const {history,run}=play(condition,seed),launch=run.sample(-1).launchAt,end=run.end,gate=gateAt(end-launch,lap,118);
+    assert.ok(gate>=0&&gate<lap);
+    // Slow motion on the deciding rolls costs a little ground; add it all up.
+    let lost=0;history.rolls.forEach((r,i)=>{const move=decidingMove(run.sample(run.starts[i]+MOVE_END-.001),history.rolls);if(move)lost+=(i===history.rolls.length-1?move.lost:move.lostTotal);});
+    const wire=(gate+ground(end-launch-lost)+wireAt(13))%lap;assert.ok(wire>0&&wire<stand,`${condition}/${seed} finished at ${wire.toFixed(0)}`);
+  }
 });

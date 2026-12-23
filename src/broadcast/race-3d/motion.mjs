@@ -13,6 +13,8 @@ export function ground(seconds){
   if(seconds<=0)return 0;const x=seconds/RAMP;
   return PACE*(x<1?RAMP*(x**3-x**4/2):RAMP/2+seconds-RAMP);
 }
+// Like a real track, the gate moves so each race finishes in front of the stand.
+export const gateAt=(runFor,lap,finish)=>((finish-12*SPACING-ground(runFor))%lap+lap)%lap;
 export const runPace=seconds=>ease(seconds/RAMP);
 // The wire stands at the end of the last numbered space: 12, or 2 in a roll-off.
 export const wireAt=goal=>(goal-1)*SPACING+NOSE_AHEAD+DAYLIGHT;
