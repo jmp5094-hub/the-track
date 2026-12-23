@@ -5,7 +5,7 @@ import {buildPlayback} from './playback.mjs';
 import {OPENING_SECONDS} from '../../functions/race-timeline.mjs';
 import {INTRO_SECONDS} from './intro-plan.mjs';
 import {simulateV4,RACE_FORMATS,validConditions} from '../../functions/race-rules.mjs';
-import {raceTheme} from '../../functions/race-theme.mjs';
+import {stagedTheme,themeAllows} from '../../functions/race-theme.mjs';
 import '../track-theme.css';
 import './exhibition.css';
 
@@ -15,7 +15,7 @@ export default function Exhibition(){
   const params=new URLSearchParams(location.search);
   const [setup,setSetup]=useState(()=>setups.find(s=>s.type===params.get('type')&&s.condition===(params.get('condition')||'sunny'))||setups[0]);
   const seed=Number(params.get('seed')||33);
-  const theme=raceTheme(params.get('theme'));
+  const requested=params.get('theme'),theme=stagedTheme(requested,setup.type);
   const history=useMemo(()=>({...simulateV4(setup.type,setup.condition,Number.isFinite(seed)?seed:33),openingSeconds:OPENING_SECONDS}),[setup,seed]);
   const race=useMemo(()=>({id:'exhibition-'+setup.id+'-'+seed,name:'The Brass Cup',...setup,theme}),[setup,seed,theme]);
   const playback=useMemo(()=>buildPlayback(history,3500,12,3,{},setup.type,setup.condition),[history,setup]);
@@ -30,7 +30,7 @@ export default function Exhibition(){
     <nav className="exhibition-nav"><a href="?demo=1" aria-label="The Track exhibition"><span className="track-mark" aria-hidden="true"><i/><i/><i/></span> THE TRACK <small>DEMO</small></a><a href="/">Enter The Track</a></nav>
     <div className="exhibition-intro"><p>Pick a runner below. Watch for its number.</p><span>All races roll automatically · no account needed</span></div>
     <div className="exhibition-controls" aria-label="Exhibition playback">
-      <select aria-label="Race setup" value={setup.id} onChange={e=>{go(-INTRO_SECONDS,false);setSetup(setups.find(s=>s.id===e.target.value));}}>{setups.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select>
+      <select aria-label="Race setup" value={setup.id} onChange={e=>{go(-INTRO_SECONDS,false);setSetup(setups.find(s=>s.id===e.target.value));}}>{setups.map(s=><option key={s.id} value={s.id} disabled={!themeAllows(requested,s.type)}>{s.label}</option>)}</select>
       <button className="exhibition-play" type="button" onClick={toggle}>{finished?'Replay race':paused?(begun?'Resume race':'Watch demo race'):'Pause race'}</button>
       <button type="button" onClick={()=>go(playback.starts[Math.max(0,history.rolls.length-4)]-.05)}>Closing stretch</button>
       {keyMoment>=0&&<button type="button" onClick={()=>go(playback.starts[keyMoment]-.05)}>{setup.type==='hurdle'?'First jump':'First turn'}</button>}

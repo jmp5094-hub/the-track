@@ -61,8 +61,11 @@ export async function createWinnerView(container,{winner,theme,signal,appearance
     key.position.set(1,7,3);key.target.position.set(0,.7,0);key.castShadow=true;key.shadow.mapSize.set(512,512);key.shadow.bias=-.001;
     scene.add(key,key.target);
     const rim=new THREE.DirectionalLight('#d7eddf',2.3);rim.position.set(-3,3,-3);scene.add(rim);
-    const horse=makeRacehorseFactory(THREE,asset,letterTexture,theme,appearanceSeed)(winner),root=new THREE.Group();root.name='VictoryHorse';scene.add(root);root.add(horse.model);
-    const rider=createJockeyFactory(THREE)(winner,root,horse);root.add(rider.jockey);horse.sample(0,0,rider.jockey,false);
+    const root=new THREE.Group();root.name='VictoryHorse';scene.add(root);
+    const show=theme==='3d'?(await import('./race-3d/show-horse')).createShowHorse(asset,appearanceSeed,winner,root):null;
+    if(signal.aborted){dispose();return null;}
+    const horse=show?.horse||makeRacehorseFactory(THREE,asset,letterTexture,theme,appearanceSeed)(winner);root.add(horse.model);
+    const rider=show?.rider||createJockeyFactory(THREE)(winner,root,horse);root.add(rider.jockey);horse.sample(0,0,rider.jockey,false);
     const bounds=new THREE.Box3().setFromObject(horse.model),center=bounds.getCenter(new THREE.Vector3());
     horse.model.position.set(-center.x,.15-bounds.min.y,-center.z);
     root.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;}});

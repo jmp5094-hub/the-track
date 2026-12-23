@@ -28,7 +28,7 @@ import {raceAudio} from './audio-session';
 import './broadcast.css';
 import './race-layout.css';
 import {FullscreenButton} from '../site/PrivateStage';
-import {raceTheme} from '../../functions/race-theme.mjs';
+import {stagedTheme} from '../../functions/race-theme.mjs';
 import {ThemeBadge} from '../site/RaceTheme';
 
 const readPreference=(key,fallback)=>{try{return localStorage.getItem(key)||fallback;}catch{return fallback;}};
@@ -71,7 +71,7 @@ export function RaceField({frame,names,follow,onFollow,flat=false,interactive=tr
 export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,names:rawNames,clock=Date.now,startTime=0,replay=false,
   speedRef,onFinish=()=>{},effects={},owners,bets={},
   controlRef,followHorse,onFollow,onFrame,onReplayWinningRoll,exhibition=false,silent=false,nightMode=false,silentLabel='Sound on TV',presentation='personal',privateTicket=null,finalOdds=null}){
-  const theme=raceTheme(race.theme);
+  const theme=stagedTheme(race.theme,race.type);
   const appearanceSeed=appearanceKey(race);
   const names=rawNames.map((name,id)=>horseLabel(id,name));
   const oddsKey=JSON.stringify(finalOdds||race.finalOdds||[]);
@@ -128,7 +128,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
   }
   const container=useRef(null),view=useRef(null),viewPresented=useRef(false),audio=useRef({}),settings=useRef({});
   useEffect(()=>{clearFinishHandoff();clearConnectedFinish();},[appearanceSeed]);
-  settings.current={onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady,audioRunning:audioState.running};
+  settings.current={names,raceName:race.name,onFinish,soundOn:!shared||hostPresentation?soundOn:false,fieldOverview:hostPresentation||!shared,clock,effects,follow,viewMode,onFrame,audioMix,audioReady:audioState.voiceReady,audioRunning:audioState.running};
   function stopVoice(){const source=audio.current.source;if(source){try{source.stop();}catch{}audio.current.source=null;}}
   function prepareAudio(){
     try{
@@ -149,11 +149,11 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
     if(viewMode==='board'){setViewStatus('board');return;}
     let cancelled=false;viewPresented.current=false;setViewStatus('loading');
     delete container.current.dataset.contextLost;
-    import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme,appearanceSeed,cinematicFinish:presentation!=='guest'&&(!replay||exhibition)})).then(scene=>{
+    import('./track-view').then(({createTrackView})=>createTrackView(container.current,{theme,appearanceSeed,cinematicFinish:presentation!=='guest'&&(!replay||exhibition),names:settings.current.names,raceName:settings.current.raceName,condition:race.condition})).then(scene=>{
       if(cancelled){scene.dispose();return;}view.current=scene;
     }).catch(()=>{if(!cancelled)setViewStatus('fallback');});
     return()=>{cancelled=true;view.current?.dispose();view.current=null;};
-  },[viewMode,theme,appearanceSeed,viewAttempt,presentation,replay,exhibition]);
+  },[viewMode,theme,appearanceSeed,viewAttempt,presentation,replay,exhibition,race.condition]);
 
   useEffect(()=>{
     if(!playback)return;
@@ -221,7 +221,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       const contextLost=container.current?.dataset.contextLost==='true';
       const ui=[frame.countdown,frame.index,faceTick,frame.revealed,frame.exact.join(','),frame.progress.map(p=>p.toFixed(1)).join(','),frame.tiePending,frame.rollOffIn,frame.done,frame.shot,cueTag,frame.follow,contextLost,paused].join('|');
       if(ui!==lastPaint){lastPaint=ui;setDisplay({...frame,dice,contextLost,paused});}
-      try{if(view.current){const painted=view.current.draw(frame);if(painted!==false&&!viewPresented.current){viewPresented.current=true;setViewStatus('ready');}}}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
+      try{if(view.current){const painted=view.current.draw(frame,history.rolls);if(painted!==false&&!viewPresented.current){viewPresented.current=true;setViewStatus('ready');}}}catch{setViewStatus('fallback');view.current?.dispose();view.current=null;}
       if(document.visibilityState==='visible'&&delta>.085&&delta<.5&&view.current)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);
       // Casting and busy PCs can miss frames without losing their 3D renderer.
       // Reduce resolution in place; never replace the host's race with the board.
@@ -240,7 +240,7 @@ export function Broadcast({race,history,interval=3500,spaces=12,tieSpaces=3,name
       timer=requestAnimationFrame(draw);
     };
     timer=requestAnimationFrame(draw);return()=>cancelAnimationFrame(timer);
-  },[playback,replay,controlRef,speedRef,startTime,race.type,presentation,appearanceSeed,exhibition]);
+  },[playback,history,replay,controlRef,speedRef,startTime,race.type,presentation,appearanceSeed,exhibition]);
 
   const frame=display||playback?.sample(controlRef?.current?.time||0);
   const activeNumbers=frame?.active.join(',');

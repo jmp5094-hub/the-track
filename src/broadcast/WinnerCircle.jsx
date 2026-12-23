@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {horseLabel} from '../data/horse-label.mjs';
-import {raceTheme} from '../../functions/race-theme.mjs';
+import {stagedTheme} from '../../functions/race-theme.mjs';
 import {SILKS} from './playback.mjs';
 import {ThemeBadge} from '../site/RaceTheme';
 import {appearanceKey} from './horse-appearance.mjs';
@@ -18,7 +18,7 @@ export function WinnerCircle(props){
 }
 function WinnerPresentation({winner,name,raceName,owner,theme,race,announce=false,demo=false,onAnnouncementDone,onPresentationReady,children,label='Race winner',compact=false,celebrate=announce}){
   const stage=useRef(null),valid=Number.isInteger(winner)&&winner>=0&&winner<SILKS.length;
-  const selectedTheme=raceTheme(theme);
+  const selectedTheme=stagedTheme(theme,race?.raceType||race?.type||'standard');
   const appearanceSeed=appearanceKey(race);
   const seenKey='track-victory-v1-'+appearanceSeed;
   const [procession]=useState(()=>{let seen=shown.has(seenKey);try{seen||=sessionStorage.getItem(seenKey)==='1';}catch{}return celebrate&&!compact&&!seen&&!matchMedia('(prefers-reduced-motion: reduce)').matches;});

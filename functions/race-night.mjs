@@ -17,7 +17,7 @@ const pick=(value,fields)=>Object.fromEntries(fields.filter(k=>value?.[k]!==unde
 export function nightRaceConfig(input={}){
   if(!input||typeof input!=='object'||Array.isArray(input))fail('invalid-argument','Choose your race settings');
   if(typeof input.name!=='string'||!input.name.trim()||input.name.length>120||!Object.hasOwn(RACE_FORMATS,input.raceType)||!validConditions(input.raceType).includes(input.condition)||!['bets','auction'].includes(input.entryMode))fail('invalid-argument','Choose a race name, type and entry style');
-  return {name:input.name.trim(),raceType:input.raceType,condition:input.condition,entryMode:input.entryMode,theme:validateRaceTheme(input.theme),
+  return {name:input.name.trim(),raceType:input.raceType,condition:input.condition,entryMode:input.entryMode,theme:validateRaceTheme(input.theme,input.raceType),
     horses:Array.from({length:6},(_,i)=>String(input.horses?.[i]||'Runner '+(i+1)).slice(0,80))};
 }
 export function newNightRound(night,number,config,now){
