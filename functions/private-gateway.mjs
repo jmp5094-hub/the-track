@@ -62,7 +62,7 @@ export function createPrivateGateway(db,{clock=Date.now}={}) {
       if(action==='create') {
         if(typeof payload.name!=='string'||!payload.name.trim()||payload.name.length>120||!Object.hasOwn(RACE_FORMATS,payload.raceType)||!validConditions(payload.raceType).includes(payload.condition))fail('invalid-argument','Invalid private race details');
         if(payload.entryMode!==undefined&&!['bets','auction'].includes(payload.entryMode))fail('invalid-argument','Invalid private entry style');
-        payload={code,name:payload.name.trim(),raceType:payload.raceType,condition:payload.condition,theme:validateRaceTheme(payload.theme),entryMode:payload.entryMode==='auction'?'auction':'bets',inviteToken:randomBytes(24).toString('base64url'),created:clock(),started:false,startedAt:null,finished:false,winner:null,
+        payload={code,name:payload.name.trim(),raceType:payload.raceType,condition:payload.condition,theme:validateRaceTheme(payload.theme,payload.raceType),entryMode:payload.entryMode==='auction'?'auction':'bets',inviteToken:randomBytes(24).toString('base64url'),created:clock(),started:false,startedAt:null,finished:false,winner:null,
           horses:Array.isArray(payload.horses)?payload.horses.slice(0,6).map(name=>String(name).slice(0,80)):[],
           coats:Array.isArray(payload.coats)?payload.coats.slice(0,6).map(coat=>({name:String(coat?.name||'').slice(0,80),filter:String(coat?.filter||'').slice(0,120)})):[]};
       }

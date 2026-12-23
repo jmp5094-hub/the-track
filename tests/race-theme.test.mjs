@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {raceTheme,validateRaceTheme} from '../functions/race-theme.mjs';
+import {raceTheme,validateRaceTheme,themeAllows,stagedTheme} from '../functions/race-theme.mjs';
 import {nightRaceConfig,newNightRound,nightRoundView,nightDisplayRound} from '../functions/race-night.mjs';
 import {RACE_FORMATS,validConditions,simulateV4} from '../functions/race-rules.mjs';
 const config={name:'Christmas race',raceType:'standard',condition:'sunny',entryMode:'bets',horses:['A','B','C','D','E','F']};
@@ -30,5 +30,13 @@ test('Christmas works with every format/condition and both entry styles without 
   for(const raceType of Object.keys(RACE_FORMATS))for(const condition of validConditions(raceType))for(const entryMode of ['bets','auction']){
     const classic=nightRaceConfig({...config,raceType,condition,entryMode}),holiday=nightRaceConfig({...classic,theme:'christmas'});
     assert.equal(holiday.theme,'christmas');assert.deepEqual(simulateV4(classic.raceType,classic.condition,7),simulateV4(holiday.raceType,holiday.condition,7));
+  }
+});
+test('the 3D style is limited to Standard races on the server and when drawn',()=>{
+  for(const raceType of Object.keys(RACE_FORMATS))for(const condition of validConditions(raceType)){
+    const wanted={...config,raceType,condition,theme:'3d'};
+    if(raceType==='standard'){assert.equal(nightRaceConfig(wanted).theme,'3d');assert.equal(stagedTheme('3d',raceType),'3d');}
+    else{assert.equal(themeAllows('3d',raceType),false);assert.throws(()=>nightRaceConfig(wanted),{code:'invalid-argument'});assert.equal(stagedTheme('3d',raceType),'classic');}
+    for(const theme of ['classic','christmas'])assert.equal(themeAllows(theme,raceType),true);
   }
 });
