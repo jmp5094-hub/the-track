@@ -22,6 +22,8 @@
 @media(orientation:landscape) and (max-height:600px){.cast-pot{padding:6px}.cast-pot>strong{font-size:27px}.cast-pot>span,.cast-pot small,.cast-intro>small{font-size:10px}.cast-field-card em{font-size:24px}.cast-field-card small{font-size:10px}.cast-start-clock .cast-countdown{font-size:42px}.cast-odds-caption{font-size:12px!important}.cast-intro{gap:5px}}
 @media(orientation:portrait){.cast-gate[data-private-countdown] .cast-gate-body{grid-template-rows:minmax(190px,.9fr) minmax(0,1.3fr)}.cast-pot{padding:7px}.cast-pot>strong{font-size:30px}.cast-start-clock .cast-countdown{font-size:44px}.cast-gate[data-private-countdown] .cast-intro{gap:6px}.cast-field-card em{font-size:23px}}
 .cast-player-bar>span{width:auto;margin-right:auto}.cast-player-bar{flex-wrap:nowrap}
+.live-private-bets>header>.live-private-total{font-size:clamp(14px,2vw,20px);font-variant-numeric:tabular-nums}
+.cast-auction-pot-calling{color:#f5eddc;font-weight:750}
 /* The mirrored host screen is the course. Controls float above the grandstand
    and foreground, leaving the racing lanes clear. Guest boards keep their grid. */
 .private-stage.is-host-stage:has(.is-host-race){padding:0!important;gap:0}
