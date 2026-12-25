@@ -46,6 +46,24 @@ test('auction total includes both pools while return odds remain the betting-poo
   assert.equal(view.totalPot,198.5);assert.equal(view.bettingPot,123.45);assert.equal(view.auctionPot,75.05);assert.equal(view.rows[0].odds,2.25);
   const display=oddsPresentation({horses:race.horses,odds:race.oddsView.horses,totalPool:123.45,entryMode:'auction',auction:race.auction});assert.deepEqual(display,view);
 });
+test('auction races call the combined pot and the auction pot before the gate opens',()=>{
+  const cases=[
+    [fixture(),75.05,'Total pot · 198.5','Auction pot · 75.05'],
+    [fixture(Array(6).fill(null),0),0,'Total pot · 0','Auction pot · 0'],
+    [fixture([1.1,50.23,100.99,1500.25,9999.99,100000.25],5999900.99),5999900.99,'Total pot · 11,999,801.98','Auction pot · 5,999,900.99'],
+  ];
+  for(const [race,pot,totalCaption,auctionCaption] of cases){
+    const plan=oddsCallPlan(oddsPresentation({...race,entryMode:'auction',auction:{pot}}),clips);
+    const [total,auction]=plan.slice(-2);
+    assert.equal(plan.filter(cue=>cue.horseId!==undefined).length,6);
+    assert.equal(total.text,totalCaption);
+    assert.equal(auction.key,'auctionPot');
+    assert.equal(auction.text,auctionCaption);
+    assert.deepEqual(auction.parts.map(key=>key.split('@')[0]),['auction',...numberClips(pot)]);
+    assert.ok(auction.time>=total.time+total.duration/total.speed);
+    assert.ok(auction.time+auction.duration/auction.speed<=-.59);
+  }
+});
 for(const type of Object.keys(RACE_FORMATS))for(const condition of validConditions(type))test(`${type}/${condition}: all six fractional odds and the pot finish inside the 20-second clock`,()=>{
   for(const [odds,pot] of [[[6,6,6,6,6,6],6],[[1.55,3.33,5.67,9.85,18.01,99.23],1234.56],[[1.1,50.23,100.99,1500.25,9999.99,100000.25],6000000],[[null,null,null,null,null,null],0],[[1,2,1.5,3.5,4,1.01],100]]){
     const view=oddsPresentation({...fixture(odds,pot),raceType:type,condition}),plan=oddsCallPlan(view,clips);
