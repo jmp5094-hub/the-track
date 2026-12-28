@@ -33,3 +33,10 @@
 .night-reminder-list{list-style:none;padding:0;margin:14px 0}
 .night-reminder-list li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #e4c48b35;padding:8px 0}
 .night-start-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:14px}
+.night-player-name{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+.night-player-name>p{margin:0;overflow-wrap:anywhere}
+.night-player-name .cast-button{min-height:32px;padding:5px 9px;font-size:12px}
+.night-room-name-form{display:grid;gap:12px}
+.night-room-name-form label{display:grid;gap:6px}
+.night-room-name-form p{margin:0}
+.night-room-name-form button{justify-self:start}

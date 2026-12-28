@@ -22,6 +22,7 @@ export function privateRoomView(race,uid,now=Date.now()) {
   for(const [name,member] of Object.entries(race.members||{})) {
     view.members[name]=isHost||member.uid===uid?pick(member,MEMBER_FIELDS):pick(member,['confirmed','watching','joinedAt']);
     if(isHost&&member.hostManaged)view.members[name].hostManaged=true;
+    if(isHost&&member.removed)view.members[name].removed=true;
   }
   if(race.memberResults) {
     view.memberResults=Object.fromEntries(Object.entries(race.memberResults)
