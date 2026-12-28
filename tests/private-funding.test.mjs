@@ -70,3 +70,30 @@ test('free private entries still reject invalid or overflowing amounts',async()=
   const {store}=setup();await store.privateRace(host,'FUNDQA','create',{name:'Amounts',raceType:'standard',condition:'sunny',started:false});
   for(const input of [{0:-1},{0:NaN},{0:Infinity},{0:1e308},{7:10},{0:0}])await assert.rejects(()=>store.privateRace(host,'FUNDQA','confirm',input));
 });
+
+test('settling an unbacked and unsold winner returns both pools once and keeps a redeemable refund ticket',async()=>{
+  const {store,records,setTime}=setup(),code='FUNDQA',outcome=simulateV4('standard','sunny',privateSeed(code));
+  const other=(outcome.winner+1)%6;
+  await store.privateRace(host,code,'create',{raceType:'standard',condition:'sunny',entryMode:'auction',started:false});
+  await store.privateRace(guest,code,'join');
+  await store.privateRace(host,code,'openAuction');
+  setTime(1000000+other*33000+1000);
+  await store.privateRace(guest,code,'auctionBid',{horse:other,amount:20.25});
+  await store.privateRace(guest,code,'confirm',{[other]:7});
+  await store.privateRace(host,code,'confirm',{[other]:13});
+  setTime(1250000);
+  const {race}=await store.privateRace(host,code,'start');
+  assert.equal(race.balancedPayouts,true);
+  setTime(2250000);
+  const settled=(await store.privateRace(host,code,'settle')).race;
+  const refund=settled.memberResults.guest;
+  assert.equal(refund.won,false);
+  assert.equal(refund.betRefund,7);
+  assert.equal(refund.auctionRefund,20.25);
+  assert.equal(refund.payout,27.25);
+  assert.equal(settled.memberResults.host.payout,13);
+  await store.privateRace(guest,code,'redeem',{});
+  await store.privateRace(host,code,'settle');
+  assert.deepEqual(records.get('global/privateRaces').races[code].memberResults,settled.memberResults);
+  assert.ok(records.get('global/privateRaces').races[code].redemptions.guest);
+});

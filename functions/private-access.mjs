@@ -1,9 +1,10 @@
-import {privateAuctionView} from './private-auction.mjs';
+import {privateAuctionState,privateAuctionView} from './private-auction.mjs';
+import {privateBettingPool,privateReturnsForWinner} from './private-payouts.mjs';
 
 const pick=(value,keys)=>Object.fromEntries(keys.filter(key=>value?.[key]!==undefined).map(key=>[key,value[key]]));
 const ROOM_FIELDS=['code','name','hostUsername','raceType','horses','coats','condition','theme','seed','engineVersion','openingSeconds','created','started','startedAt','countdownSeconds','finished','winner','finishedAt','fundingMode','joinLocked','continuationCode'];
-const MEMBER_FIELDS=['bets','pot','confirmed','watching','joinedAt'];
-const RESULT_FIELDS=['bets','pot','odds','winner','payout','won','betPayout','ownerPayout','auctionSpent','ownedHorseId'];
+const MEMBER_FIELDS=['bets','pot','confirmed','watching','joinedAt','draftPending','confirmReminderAt'];
+const RESULT_FIELDS=['bets','pot','odds','winner','payout','won','betPayout','ownerPayout','betRefund','auctionRefund','auctionSpent','ownedHorseId'];
 
 // Older rooms already recorded the creator's UID on their membership. Never
 // recover ownership from a mutable username or the client-writable user index.
@@ -35,12 +36,19 @@ export function privateRoomView(race,uid,now=Date.now()) {
   // Final aggregate odds become public when betting closes, for the entire
   // countdown. Individual entries remain scoped to their owner and the host.
   if(isHost||race.finished||(race.started&&Number.isFinite(race.startedAt)&&now>=race.startedAt)) {
-    const members=Object.values(race.members||{});
-    const totalPool=members.reduce((n,m)=>n+(Number(m.pot)||0),0);
+    const pool=privateBettingPool(race.members);
+    const totalPool=Number(pool.total)/100;
     view.oddsView={totalPool,horses:Array.from({length:6},(_,id)=>{
-      const totalOnHorse=members.reduce((n,m)=>n+(Number(m.bets?.[id])||0),0);
-      return {id,odds:totalPool>0&&totalOnHorse>0?Number((totalPool/totalOnHorse).toFixed(2)):null,...(isHost?{totalOnHorse}:{})};
+      const odds=pool.odds[id];
+      return {id,odds:odds>0?Number(odds.toFixed(2)):null,...(isHost?{totalOnHorse:Number(pool.totals[id])/100}:{})};
     })};
+    if(race.started&&!race.finished&&memberName){
+      const member=race.members[memberName],ownedHorseId=view.auction?.ownHorseId,auction=privateAuctionState(race,now);
+      view.ticketPayouts=Object.fromEntries(view.oddsView.horses.filter(({id})=>member.bets?.[id]>0||String(id)===ownedHorseId).map(({id})=>{
+        const {payout}=privateReturnsForWinner(pool,auction,id,race.balancedPayouts===true).get(memberName);
+        return [id,payout];
+      }));
+    }
   }
   return view;
 }

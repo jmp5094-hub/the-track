@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {createRaceStore} from './race-store.mjs';
 import {privateRoomView,privateMemberName,privateHostUid} from './private-access.mjs';
-import {privateReadiness} from './private-ready.mjs';
+import {canRemindBettor,privateDraftNames,privateReadiness} from './private-ready.mjs';
 import {privateStartAt} from './race-timing.mjs';
 import {RACE_FORMATS,validConditions,ENGINE_VERSION} from './race-rules.mjs';
 import {guestName,availableMemberName,validInviteToken} from './private-invites.mjs';
@@ -27,7 +27,7 @@ export function newNightRound(night,number,config,now){
 }
 export function nightRoundView(race,uid,now){
   const view=privateRoomView(race,uid,now);if(!view)return null;
-  view.roundNumber=race.roundNumber;view.nightCode=race.nightCode;
+  view.roundNumber=race.roundNumber;view.nightCode=race.nightCode;view.confirmReminders=true;
   // The TV and players learn the race seed only when racing actually begins.
   if(!race.started||now<privateStartAt(race))delete view.seed;
   return view;
@@ -106,8 +106,9 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
       const user=await profile(request),{code,action,payload={}}=request.data||{};
       if(!payload||typeof payload!=='object'||Array.isArray(payload))fail('invalid-argument','Invalid private room request');
       const manual=['manualAdd','manualConfirm','manualWatch'].includes(action);
-      if(!validCode(code)||!['create','continue','delete','join','next','end','sound','resetDisplay','start','confirm','watch','openAuction','auctionBid','settle','redeem','manualAdd','manualConfirm','manualWatch'].includes(action))fail('invalid-argument','Invalid private room request');
-      if(manual||['create','continue','delete','next','end','sound','resetDisplay','start','openAuction'].includes(action))requireAccount(request);
+      const hostAction=manual||['create','continue','delete','next','end','sound','resetDisplay','start','openAuction','remindBets'].includes(action);
+      if(!validCode(code)||!['create','continue','delete','join','next','end','sound','resetDisplay','start','confirm','watch','openAuction','auctionBid','settle','redeem','manualAdd','manualConfirm','manualWatch','draftStatus','remindBets'].includes(action))fail('invalid-argument','Invalid private room request');
+      if(hostAction)requireAccount(request);
       const config=['create','continue','next'].includes(action)?nightRaceConfig(payload.race):null;
       if(action==='create'&&(typeof payload.name!=='string'||!payload.name.trim()||payload.name.length>100))fail('invalid-argument','Enter a name for your private room');
       // Generate capabilities outside retries; no client can choose a host or display token.
@@ -152,7 +153,7 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
           if(!race.started&&!race.finished){race.members[name]={uid:user.uid,isGuest:user.isGuest,bets:{},pot:0,confirmed:false,joinedAt:now};tx.set(rr,{number:night.roundNumber,races:{[race.code]:race}});}return;
         }
         if(!memberName)fail('permission-denied','This private room is private');
-        if((manual||['next','end','sound','resetDisplay','start','openAuction'].includes(action))&&!host)fail('permission-denied','Only the host can do that');
+        if(hostAction&&!host)fail('permission-denied','Only the host can do that');
         if(action==='sound'){if(!['tv','phones'].includes(payload.output))fail('invalid-argument','Choose TV or phones');tx.update(nr,{soundOutput:payload.output});return;}
         if(action==='resetDisplay'){tx.update(nr,{displayToken:display});return;}
         const number=action==='redeem'?payload.roundNumber:night.roundNumber;
@@ -171,6 +172,21 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
         if(action==='end'){if(race.started&&!race.finished)fail('failed-precondition','Let the race finish first');tx.update(nr,{closed:true});return;}
         if(night.closed&&!['redeem','settle'].includes(action))fail('failed-precondition','This private room has ended');
         if(action!=='redeem'&&payload.roundNumber!==number)fail('failed-precondition','A new race has opened. Refresh before placing an entry.');
+        if(action==='draftStatus'||action==='remindBets'){
+          if(race.started||race.finished)fail('failed-precondition','Betting has closed');
+          if(action==='draftStatus'){
+            if(typeof payload.data?.pending!=='boolean')fail('invalid-argument','Invalid draft status');
+            const member=race.members[memberName];
+            if(!canRemindBettor(member)||Boolean(member.draftPending)===payload.data.pending)return;
+            member.draftPending=payload.data.pending;
+          }else{
+            const target=payload.data?.memberName;
+            if(target!==undefined&&(typeof target!=='string'||!Object.hasOwn(race.members,target)))fail('invalid-argument','Choose a player in this race');
+            const names=target===undefined?privateDraftNames(race):[target];
+            for(const name of names)if(canRemindBettor(race.members[name]))race.members[name].confirmReminderAt=now;
+          }
+          tx.set(rr,{number,races:{[race.code]:race}});return;
+        }
         if(manual){
           hostManagedEntry({night,race,uid:user.uid,action,data:payload.data,now,entryUid});
           if(action==='manualAdd')tx.set(nr,night);

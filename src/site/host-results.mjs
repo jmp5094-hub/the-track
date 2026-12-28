@@ -9,16 +9,18 @@ export function hostResultRows(race){
   return [...names].map(name=>{
     const member=members[name]||{},result=results[name],settled=race.finished===true&&result!=null;
     const total=settled?positive(result.payout):null;
+    const betRefund=settled?positive(result.betRefund):0,auctionRefund=settled?positive(result.auctionRefund):0;
     const ownerPayout=settled?Math.min(total,positive(result.ownerPayout)):null;
-    const betPayout=settled?Math.round(Math.max(0,total-ownerPayout)*100)/100:null;
+    const betPayout=settled?(result.betPayout??Math.round(Math.max(0,total-ownerPayout-betRefund-auctionRefund)*100)/100):null;
     const bets=result?.bets||(member.confirmed?member.bets:{});
     const entries=Object.entries(bets||{}).filter(([id,value])=>horseId(id)&&positive(value)>0).map(([id,value])=>({
       kind:'Bet',horseId:Number(id),amount:positive(value),
-      payout:settled?(Number(id)===race.winner?betPayout:0):null,
+      payout:settled?(betRefund?positive(value):Number(id)===race.winner?betPayout:0):null,
+      ...(betRefund?{refunded:true}:{}),
     }));
     const owned=Object.entries(owners).filter(([id,owner])=>horseId(id)&&owner?.username===name);
     if(!owned.length&&result?.ownedHorseId!=null&&horseId(result.ownedHorseId))owned.push([result.ownedHorseId,{amount:result.auctionSpent}]);
-    for(const [id,owner] of owned)entries.push({kind:'Auction',horseId:Number(id),amount:positive(owner.amount),payout:settled?(Number(id)===race.winner?ownerPayout:0):null});
-    return {name,entries,settled,total,receipt:race.redemptions?.[name]||null};
+    for(const [id,owner] of owned)entries.push({kind:'Auction',horseId:Number(id),amount:positive(owner.amount),payout:settled?(auctionRefund||(Number(id)===race.winner?ownerPayout:0)):null,...(auctionRefund?{refunded:true}:{})});
+    return {name,entries,settled,total,refund:Math.round((betRefund+auctionRefund)*100)/100,receipt:race.redemptions?.[name]||null};
   }).sort((a,b)=>a.name.localeCompare(b.name));
 }

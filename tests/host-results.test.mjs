@@ -33,3 +33,11 @@ test('older results can show recorded auction purchases without an owners map',(
 test('unsold auction horses have no owner or purchase row',()=>{
  const rows=hostResultRows({isHost:true,auction:{owners:{0:null,1:null}},members:{Host:{watching:true}}});assert.equal(rows.length,1);assert.deepEqual(rows[0].entries,[]);
 });
+
+test('recorded refunds appear against the original entries and stay out of winnings',()=>{
+  const race={isHost:true,finished:true,winner:1,auction:{owners:{2:{username:'A',amount:20.25}}},
+    memberResults:{A:{bets:{0:3,2:4},payout:27.25,betPayout:0,ownerPayout:0,betRefund:7,auctionRefund:20.25}}};
+  const [row]=hostResultRows(race);
+  assert.equal(row.refund,27.25);
+  assert.deepEqual(row.entries.map(({refunded,payout})=>[refunded,payout]),[[true,3],[true,4],[true,20.25]]);
+});
