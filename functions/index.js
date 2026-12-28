@@ -14,7 +14,7 @@ const privateGateway=createPrivateGateway(db);
 const privateCall=handler=>onCall({memory:'256MiB',maxInstances:10},async request=>{
   try{return await handler(request);}
   catch(error){
-    const code=['unauthenticated','invalid-argument','permission-denied','not-found','failed-precondition'].includes(error.code)?error.code:'internal';
+    const code=['unauthenticated','invalid-argument','permission-denied','not-found','already-exists','failed-precondition'].includes(error.code)?error.code:'internal';
     throw new HttpsError(code,code==='internal'?'Private data is temporarily unavailable':error.message);
   }
 });
