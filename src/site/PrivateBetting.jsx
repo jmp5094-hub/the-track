@@ -18,7 +18,7 @@ function savedDraft(key){
 
 export function PrivateBetting({race,member,onConfirm,onWatch,disabled=false,compact=false,bettorName,draftKey,onDraftStatus,showReminder=true}){
   const [selected,setSelected]=useState(0);
-  const [draft,setDraft]=useState(()=>member?.confirmed?{...member.bets}:savedDraft(draftKey)),[editing,setEditing]=useState(!member?.confirmed),[pending,setPending]=useState(false),[error,setError]=useState('');const busy=useRef(false);
+  const [draft,setDraft]=useState(()=>({...member?.bets,...(!member?.confirmed?savedDraft(draftKey):{})})),[editing,setEditing]=useState(!member?.confirmed),[pending,setPending]=useState(false),[error,setError]=useState('');const busy=useRef(false);
   const draftTouched=useRef(false);
   const [dismissedReminder,setDismissedReminder]=useState(null);
   const invalidId=Object.keys(draft).find(id=>!validAmount(draft[id]));
