@@ -8,6 +8,7 @@ import {raceTheme} from '../functions/race-theme.mjs';
 import {HolidayTrim} from './site/RaceTheme';
 import RaceNight,{RaceNightLauncher,RaceSetup,ContinuePrivateRace,raceNightUrl} from './site/RaceNight';
 import {PrivateBetting,PrivateCelebration} from './site/PrivateBetting';
+import {livePrivateTicket} from './site/LivePrivateBets';
 import {PrivateHostResults} from './site/PrivateHostResults';
 import {PrivateHostOdds} from './site/PrivateHostOdds';
 import {PrivateStage,PrivateGate,PrivateDialog} from './site/PrivateStage';
@@ -1792,7 +1793,7 @@ function PrivateInviteScreen({code,token}){
   const update=next=>{if(next?.code)accept(next);setRefresh(value=>value+1);};
   const user=identity&&{...identity,username:room?.viewerName||identity.username||name};
   const launch=next=>{setSelected(next);setScreen(next.finished?'result':'race');};
-  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',theme:raceTheme(selected.theme),seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,openingSeconds:openingSeconds(selected),status:'racing',horses:selected.horses,coats:selected.coats||[],finalOdds:privateOdds(selected),_privateCode:code,_privateHost:selected.isHost===true,_privateOwnedHorseId:selected.auction?.ownHorseId};
+  const synthetic=selected&&{id:'private_'+code,name:selected.name,type:selected.raceType,startTime:privateStartAt(selected),condition:selected.condition||'sunny',theme:raceTheme(selected.theme),seed:selected.seed??privateSeed(code),engineVersion:selected.engineVersion||1,openingSeconds:openingSeconds(selected),status:'racing',horses:selected.horses,coats:selected.coats||[],finalOdds:privateOdds(selected),_privateCode:code,_privateHost:selected.isHost===true,_privateTicket:livePrivateTicket(selected)};
   const finish=async winner=>{setFinishWinner(winner);try{const {race}=await raceStore.privateRace(user,code,'settle');accept(race);setSelected(race);setScreen('result');setFinishWinner(null);setError('');}catch(reason){setError(reason.message);}};
   if(showAuth)return <><button className="track-invite-return" onClick={()=>setShowAuth(false)}>← Back to private race</button><AuthScreen onLogin={account=>{setIdentity({...account,isGuest:false});setAuthReady(true);setShowAuth(false);setRefresh(value=>value+1);}}/></>;
   return <div className="track-app track-invite-app" data-race-theme={raceTheme(room?.theme||preview?.theme)}><HolidayTrim theme={room?.theme||preview?.theme}/><style>{GS}</style>
@@ -4252,7 +4253,7 @@ function UnifiedRaceScreen({ race, user, bets, finalOdds, auctionOwners, onRaceE
   const chatProps = { raceId:race.id,user,msgs:chatMsgs,setMsgs:setChatMsgs,open:chatOpen,setOpen:setChatOpen,unread:chatUnread,setUnread:setChatUnread };
   if (invalid || (isReplay && history && !buildPlayback(history,ROLL_INTERVAL,TRACK_SPACES,TIEBREAK_SPACES,broadcastVoice,race.type,race.condition))) return <section className="track-race-unavailable"><h1>{race.name}</h1><p>This race history is unavailable. Its recorded result is preserved.</p><button className="track-primary" onClick={()=>window.location.reload()}>Retry loading</button></section>;
   if(race._privateCode){
-    const content=<Broadcast {...{race,history,names,startTime,finalOdds}} interval={ROLL_INTERVAL} spaces={TRACK_SPACES} tieSpaces={TIEBREAK_SPACES} clock={privateRaceNow} onFinish={onRaceEnd} replay={isReplay} speedRef={replaySpeedRef} controlRef={replayControlRef} silent={race._privateHost!==true} presentation={race._privateHost===true?'host':'guest'} privateTicket={race._privateHost===true?null:{bets,ownedHorseId:race._privateOwnedHorseId}}/>;
+    const content=<Broadcast {...{race,history,names,startTime,finalOdds}} interval={ROLL_INTERVAL} spaces={TRACK_SPACES} tieSpaces={TIEBREAK_SPACES} clock={privateRaceNow} onFinish={onRaceEnd} replay={isReplay} speedRef={replaySpeedRef} controlRef={replayControlRef} silent={race._privateHost!==true} presentation={race._privateHost===true?'host':'guest'} privateTicket={race._privateHost===true?null:{...race._privateTicket,bets}}/>;
     return isReplay?<div className="cast-replay">{content}</div>:<PrivateStage host={race._privateHost===true} theme={race.theme}>{content}</PrivateStage>;
   }
   return <>
@@ -4347,7 +4348,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
         border:`1px solid ${myResult.payout>0?"#97bd8833":"#d48d8033"}`}}>
         {myResult.payout>0?(
           <>
-            <div style={{fontFamily:"var(--track-label)",color:"#97bd88",fontSize:22,textShadow:"none"}}>YOU WON!</div>
+            <div style={{fontFamily:"var(--track-label)",color:"#97bd88",fontSize:22,textShadow:"none"}}>{myResult.won===false?"REFUND AVAILABLE":"YOU WON!"}</div>
             <div style={{color:"#e4c48b",fontFamily:"var(--track-label)",fontSize:28,marginTop:6}}>{fmt2(myResult.payout)} credits</div>
             <div style={{color:"#c4cbb7",marginTop:4,fontSize:13}}>from {fmt2(myResult.pot||0)} play-money credits entered</div>
           </>
@@ -4366,7 +4367,7 @@ function PrivatePayoutScreen({ race, winner, user, onLobby,backLabel='BACK TO LO
         {members.map(([uname,mdata],i)=>{
           const isMe = uname===(pr.viewerName||user?.username);
           const prof = getProfile(uname);
-          const won  = mdata.payout>0;
+          const won  = mdata.payout>0&&mdata.won!==false;
           return (
             <div key={uname} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",marginBottom:6,
               background: isMe?"rgba(229,182,120,0.06)":won?"rgba(151,189,136,0.04)":"rgba(255,255,255,0.02)",
@@ -5128,7 +5129,7 @@ function App() {
       finalOdds: privateOdds(privateRace),
       _privateCode: privateRace.code,
       _privateHost: privateRace.isHost===true,
-      _privateOwnedHorseId: privateRace.auction?.ownHorseId,
+      _privateTicket: livePrivateTicket(privateRace),
     };
     // Collect my bets from the private race member data
     const myData = privateRace.members?.[privateRace.viewerName||user?.username] || {};

@@ -4,7 +4,7 @@ import {PrivateBetting} from './PrivateBetting';
 export function HostBettors({race,closed,pending,connected,act}){
   const id=useId(),[name,setName]=useState(''),[selected,setSelected]=useState(''),[error,setError]=useState('');
   const request=useRef(null),busy=useRef(false);
-  const entries=Object.entries(race.members||{}).filter(([,member])=>member.hostManaged);
+  const entries=Object.entries(race.members||{}).filter(([,member])=>member.hostManaged&&!member.removed);
   const current=entries.find(([name])=>name===selected)||entries[0],locked=closed||race.started||race.finished;
   const add=async event=>{
     event.preventDefault();if(busy.current||locked||!connected)return;

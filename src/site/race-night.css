@@ -29,3 +29,14 @@
 .night-bet-heading .night-bet-draft-note{color:#e4c48b;font-weight:600}
 .host-bettors .track-secondary{border:1px solid #b5a57b80;border-radius:7px;background:#233b2e;color:#f2e4c9;font:600 14px var(--track-ui,sans-serif);padding:10px 14px;cursor:pointer;min-height:44px}.host-bettors .track-secondary:disabled{opacity:.5;cursor:default}
 .host-bettors{margin:22px 0;padding-top:18px;border-top:1px solid #dfc38340}.host-bettors>h2{font:500 26px var(--track-display,Georgia);color:#efdbb4;margin:0 0 8px}.host-bettors>p{color:#c8d0c0;line-height:1.5}.host-bettor-add{display:flex;align-items:end;gap:12px;margin:18px 0}.host-bettor-add>label{flex:1;min-width:0}.host-bettor-add input,.host-bettor-select select{display:block;width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;font:inherit}.host-bettor-add button{min-height:44px;flex:none}.host-bettor-select{display:block;margin:20px 0 12px}.host-bettor-ticket{padding:16px;border:1px solid #dfc38340;border-radius:12px;background:#14281f}.host-bettor-ticket>.track-kicker{color:#efd39b;font-size:14px;letter-spacing:.04em}.host-bettor-ticket .night-betting{padding:0}.host-bettor-ticket .night-ticket-summary{margin:0}.host-bettors [role=alert]{color:#ffd6c8}@media(max-width:600px){.host-bettor-add{flex-direction:column;align-items:stretch}.host-bettor-ticket{padding:10px}.host-bettor-ticket .night-confirm-bar{flex-wrap:wrap}}
+.night-welcome form{margin-top:18px}
+.night-reminder-list{list-style:none;padding:0;margin:14px 0}
+.night-reminder-list li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid #e4c48b35;padding:8px 0}
+.night-start-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:14px}
+.night-player-name{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0}
+.night-player-name>p{margin:0;overflow-wrap:anywhere}
+.night-player-name .cast-button{min-height:32px;padding:5px 9px;font-size:12px}
+.night-room-name-form{display:grid;gap:12px}
+.night-room-name-form label{display:grid;gap:6px}
+.night-room-name-form p{margin:0}
+.night-room-name-form button{justify-self:start}

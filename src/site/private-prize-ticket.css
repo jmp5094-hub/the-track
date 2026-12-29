@@ -20,3 +20,4 @@
 @keyframes ticket-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media(max-width:380px){.derby-ticket-brand{padding:12px 16px;letter-spacing:.07em;font-size:9px}.derby-ticket-brand>span:first-child{font-size:11px}.derby-ticket-body{padding:17px 18px 15px}.derby-ticket-stub{padding:14px 18px}.derby-ticket-seal{width:34px;height:34px;font-size:18px}.derby-ticket .derby-ticket-eyebrow{font-size:9px}.derby-ticket-prize{margin:14px 0 12px}}
 @media(prefers-reduced-motion:reduce){.derby-ticket{animation:none}}
+.private-return-breakdown{display:grid;gap:4px;list-style:none;padding:0}

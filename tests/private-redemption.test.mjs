@@ -46,8 +46,8 @@ test('unauthorized viewers, other guests, missing tickets, unfinished races and 
   await assert.rejects(()=>store.privateRace(user('guest'),'PRIZES','redeem',{memberName:'other'}),/Only the host or ticket owner/);
   await assert.rejects(()=>store.privateRace(user('host'),'PRIZES','redeem',{memberName:'missing'}),/Ticket not found/);
   await assert.rejects(()=>store.privateRace(user('host'),'PRIZES','redeem',{memberName:'__proto__'}),/Ticket not found/);
-  await assert.rejects(()=>store.privateRace(user('loser'),'PRIZES','redeem'),/finished winning ticket/);
-  await assert.rejects(()=>setup({...fixture(),finished:false}).store.privateRace(user('guest'),'PRIZES','redeem'),/finished winning ticket/);
+  await assert.rejects(()=>store.privateRace(user('loser'),'PRIZES','redeem'),/finished ticket with credits to collect/);
+  await assert.rejects(()=>setup({...fixture(),finished:false}).store.privateRace(user('guest'),'PRIZES','redeem'),/finished ticket with credits to collect/);
   assert.deepEqual(writes,[]);
 });
 

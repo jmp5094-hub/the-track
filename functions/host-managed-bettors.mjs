@@ -12,14 +12,14 @@ export function hostManagedEntry({night,race,uid,action,data,now,entryUid}){
     // Retrying after a lost response must not add the same family member twice.
     if(Object.values(night.members).some(m=>m.hostManaged===true&&m.addRequestId===data.requestId))return;
     let name;try{name=guestName(data.name);}catch(error){fail('invalid-argument',error.message);}
-    if(Object.keys(night.members).some(existing=>existing.normalize('NFKC').toLowerCase()===name.toLowerCase()))fail('already-exists','That name is already in this room. Use a different name.');
+    if(Object.keys({...night.members,...race.members}).some(existing=>existing.normalize('NFKC').toLowerCase()===name.toLowerCase()))fail('already-exists','That name is already in this room. Use a different name.');
     const member={uid:entryUid,hostManaged:true,addRequestId:data.requestId};
     night.members[name]=member;
     race.members[name]={...member,joinedAt:now,bets:{},pot:0,confirmed:false,watching:false};
     return;
   }
   const member=Object.hasOwn(race.members,data.memberName||'')?race.members[data.memberName]:null;
-  if(!member?.hostManaged||night.members[data.memberName]?.uid!==member.uid)fail('permission-denied','Choose a bettor added by the host');
+  if(!member?.hostManaged||member.removed||night.members[data.memberName]?.uid!==member.uid)fail('permission-denied','Choose a bettor added by the host');
   if(action==='manualWatch'){
     if(typeof data.watching!=='boolean')fail('invalid-argument','Choose whether this bettor is watching');
     if(member.confirmed||member.pot>0)fail('failed-precondition','This bettor already has confirmed bets');

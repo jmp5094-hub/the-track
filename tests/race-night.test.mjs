@@ -22,3 +22,40 @@ test('TV projection exposes no player entries, tickets, UIDs, or host capabiliti
 test('invalid Race Night formats and conditions are rejected before creating a room',()=>{
   for(const config of [{},{name:'x',raceType:'magic_dice',condition:'fog',entryMode:'bets'},{name:'x',raceType:'__proto__',condition:'sunny',entryMode:'bets'},{name:'x',raceType:'standard',condition:'sunny',entryMode:'other'}])assert.throws(()=>nightRaceConfig(config));
 });
+
+test('host reminders target unconfirmed drafts, stay private and leave the start available',async()=>{
+  const {createRaceNightGateway}=await import('../functions/race-night.mjs');
+  let now=1000;
+  const code='NIGHTQ',displayToken='d'.repeat(32);
+  const members={Host:{uid:'host'},Jim:{uid:'idle'},Sam:{uid:'sam',isGuest:true}};
+  const room={...night,members,roundNumber:1,closed:false,displayToken};
+  const race=newNightRound(room,1,nightRaceConfig({name:'Reminder race',raceType:'standard',condition:'sunny',entryMode:'bets'}),now);
+  const docs=new Map([
+    ['users/host',{username:'Host'}],['users/idle',{username:'Jim'}],
+    ['privateNights/'+code,room],['privateNights/'+code+'/rounds/1',{number:1,races:{[race.code]:race}}],
+  ]);
+  const doc=path=>({path,get:async()=>({exists:docs.has(path),data:()=>structuredClone(docs.get(path))})});
+  const gateway=createRaceNightGateway({doc,runTransaction:async fn=>fn({get:ref=>ref.get(),set:(ref,value)=>docs.set(ref.path,structuredClone(value))})},{clock:()=>now});
+  const auth=uid=>({uid,token:{firebase:{sign_in_provider:uid==='sam'?'anonymous':'password'}}});
+  const send=(uid,action,data,roundNumber=1)=>gateway.act({auth:auth(uid),data:{code,action,payload:{roundNumber,data}}});
+  const read=uid=>gateway.read({auth:auth(uid),data:{code}});
+  await send('sam','draftStatus',{pending:true});
+  assert.equal((await read('host')).race.members.Sam.draftPending,true);
+  assert.equal((await read('idle')).race.members.Sam.draftPending,undefined);
+  assert.equal((await read('host')).race.members.Sam.pot,0);
+  await assert.rejects(()=>send('idle','remindBets'),error=>error.code==='permission-denied');
+  await assert.rejects(()=>send('sam','draftStatus',{pending:false},2),error=>error.code==='failed-precondition');
+  await send('host','remindBets');
+  assert.equal((await read('sam')).race.members.Sam.confirmReminderAt,now);
+  assert.equal((await read('idle')).race.members.Jim.confirmReminderAt,undefined);
+  assert.equal((await gateway.read({data:{code,view:'display',token:displayToken}})).race.members,undefined);
+  await send('sam','confirm',{0:20});
+  assert.equal((await read('host')).race.members.Sam.draftPending,false);
+  await send('idle','draftStatus',{pending:true});
+  now+=500;
+  const started=await send('host','start');
+  assert.equal(started.race.started,true);
+  assert.equal(started.race.oddsView.totalPool,20);
+  await assert.rejects(()=>send('idle','confirm',{0:5}),/Betting has closed/);
+  await assert.rejects(()=>send('host','remindBets'),/Betting has closed/);
+});

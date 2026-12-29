@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {createRaceStore} from './race-store.mjs';
 import {privateRoomView,privateMemberName,privateHostUid} from './private-access.mjs';
-import {privateReadiness} from './private-ready.mjs';
+import {canRemindBettor,privateDraftNames,privateReadiness} from './private-ready.mjs';
 import {privateStartAt} from './race-timing.mjs';
 import {RACE_FORMATS,validConditions,ENGINE_VERSION} from './race-rules.mjs';
 import {guestName,availableMemberName,validInviteToken} from './private-invites.mjs';
@@ -14,6 +14,10 @@ const uidOf=request=>request.auth?.uid||fail('unauthenticated','Sign in or enter
 const validCode=code=>typeof code==='string'&&/^[A-Z2-9]{6}$/.test(code);
 const token=()=>randomBytes(24).toString('base64url');
 const pick=(value,fields)=>Object.fromEntries(fields.filter(k=>value?.[k]!==undefined).map(k=>[k,value[k]]));
+const removedMember=(night,uid)=>uid&&Object.hasOwn(night.removedMembers||{},uid)?night.removedMembers[uid]:null;
+const rosterVersion=night=>night.rosterVersion??0;
+const foldName=name=>name.normalize('NFKC').toLowerCase();
+const withName=(members,from,to)=>Object.fromEntries(Object.entries(members).map(([name,member])=>[name===from?to:name,member]));
 export function nightRaceConfig(input={}){
   if(!input||typeof input!=='object'||Array.isArray(input))fail('invalid-argument','Choose your race settings');
   if(typeof input.name!=='string'||!input.name.trim()||input.name.length>120||!Object.hasOwn(RACE_FORMATS,input.raceType)||!validConditions(input.raceType).includes(input.condition)||!['bets','auction'].includes(input.entryMode))fail('invalid-argument','Choose a race name, type and entry style');
@@ -27,7 +31,7 @@ export function newNightRound(night,number,config,now){
 }
 export function nightRoundView(race,uid,now){
   const view=privateRoomView(race,uid,now);if(!view)return null;
-  view.roundNumber=race.roundNumber;view.nightCode=race.nightCode;
+  view.roundNumber=race.roundNumber;view.nightCode=race.nightCode;view.confirmReminders=true;
   // The TV and players learn the race seed only when racing actually begins.
   if(!race.started||now<privateStartAt(race))delete view.seed;
   return view;
@@ -46,8 +50,12 @@ export function nightDisplayRound(race,now){
   if(view.auction){delete view.auction.ownHorseId;delete view.auction.yourBid;}
   return view;
 }
-const nightView=(night,uid)=>({code:night.code,name:night.name,hostName:night.hostUsername,roundNumber:night.roundNumber,closed:night.closed===true,soundOutput:night.soundOutput||'tv',isHost:night.hostUid===uid,viewerName:privateMemberName(night,uid),
-  ...(night.hostUid===uid?{inviteToken:night.inviteToken,displayToken:night.displayToken}:{})});
+const nightView=(night,uid)=>{
+  const removed=removedMember(night,uid),isHost=night.hostUid===uid;
+  return {code:night.code,name:night.name,hostName:night.hostUsername,roundNumber:night.roundNumber,closed:night.closed===true,soundOutput:night.soundOutput||'tv',isHost,viewerName:privateMemberName(night,uid)||removed?.name,
+    playerControls:true,...(removed?{removed:true}:{}),
+    ...(isHost?{inviteToken:night.inviteToken,displayToken:night.displayToken,players:Object.keys(night.members),rosterVersion:rosterVersion(night)}:{})};
+};
 
 export function createRaceNightGateway(db,{clock=Date.now}={}){
   const roundRef=(code,number)=>db.doc(`privateNights/${code}/rounds/${number}`);
@@ -61,14 +69,18 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
   async function syncMemberships(night,remove=false){
     remove=remove||night.deletedAt!==undefined;
     const members=Object.values(night.members||{}).filter(member=>!member.hostManaged);
-    for(let start=0;start<members.length;start+=400){const batch=db.batch();for(const member of members.slice(start,start+400)){const ref=membershipRef(member.uid,night.code);if(remove)batch.delete(ref);else batch.set(ref,{created:night.created});}await batch.commit();}
+    const uids=members.map(member=>member.uid);
+    if(remove)uids.push(...Object.keys(night.removedMembers||{}));
+    for(let start=0;start<uids.length;start+=400){const batch=db.batch();for(const uid of uids.slice(start,start+400)){const ref=membershipRef(uid,night.code);if(remove)batch.delete(ref);else batch.set(ref,{created:night.created});}await batch.commit();}
   }
   async function response(code,uid){
     const snap=await db.doc('privateNights/'+code).get(),night=snap.data();
     if(night?.deletedAt!==undefined)fail('not-found','This private room was deleted by the host');
-    if(!night||!privateMemberName(night,uid))fail('permission-denied','This private room is private');
+    if(!night||(!privateMemberName(night,uid)&&!removedMember(night,uid)))fail('permission-denied','This private room is private');
     const race=roundFrom(await roundRef(code,night.roundNumber).get()),now=clock();
-    return {serverNow:now,night:nightView(night,uid),race:nightRoundView(race,uid,now)||{...nightDisplayRound(race,now),spectating:true}};
+    const view=nightView(night,uid);
+    if(view.removed)return {serverNow:now,night:{...view,currentRaceFinished:race?.finished===true},race:null};
+    return {serverNow:now,night:view,race:nightRoundView(race,uid,now)||{...nightDisplayRound(race,now),spectating:true}};
   }
   return {
     async read(request){
@@ -76,24 +88,24 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
       if(view==='list'){
         uidOf(request);const links=await db.collection(`privateNightMemberships/${uid}/nights`).orderBy('created','desc').limit(20).get();
         const docs=links.empty?[]:await db.getAll(...links.docs.map(d=>db.doc('privateNights/'+d.id)));
-        return {serverNow:clock(),nights:docs.map(d=>d.data()).filter(n=>n&&n.deletedAt===undefined&&privateMemberName(n,uid)).map(n=>nightView(n,uid))};
+        return {serverNow:clock(),nights:docs.map(d=>d.data()).filter(n=>n&&n.deletedAt===undefined&&(privateMemberName(n,uid)||removedMember(n,uid))).map(n=>nightView(n,uid))};
       }
       if(!validCode(code))fail('not-found','This private room link is unavailable');
       const night=(await db.doc('privateNights/'+code).get()).data();if(!night||night.deletedAt!==undefined)fail('not-found','This private room link is unavailable or was deleted by the host');
-      const member=uid&&privateMemberName(night,uid),now=clock();
+      const member=uid&&privateMemberName(night,uid),removed=removedMember(night,uid),now=clock();
       if(view==='display'){
         if(!validInviteToken(given)||given!==night.displayToken)fail('permission-denied','This TV link has been disconnected. Ask the host for a new link.');
         const race=roundFrom(await roundRef(code,night.roundNumber).get());
         return {serverNow:now,night:pick(night,['code','name','roundNumber','closed','soundOutput','inviteToken']),race:nightDisplayRound(race,now)};
       }
       if(view==='preview'){
-        if(!member&&(!validInviteToken(given)||given!==night.inviteToken))fail('not-found','This private room link is unavailable');
-        const scoped=member?await response(code,uid):null;
+        if(!member&&!removed&&(!validInviteToken(given)||given!==night.inviteToken))fail('not-found','This private room link is unavailable');
+        const scoped=member||removed?await response(code,uid):null;
         const current=scoped?scoped.race:roundFrom(await roundRef(code,night.roundNumber).get());
         const theme=raceTheme(current?.theme);
-        return {serverNow:now,preview:{code,name:night.name,hostName:night.hostUsername,canJoin:!night.closed,theme},...scoped};
+        return {serverNow:now,preview:{code,name:night.name,hostName:night.hostUsername,canJoin:!night.closed&&!removed,theme},...scoped};
       }
-      if(!member)fail('permission-denied','This private room is private');
+      if(!member&&!removed)fail('permission-denied','This private room is private');
       if(view==='tickets'){
         const boundary=Number.isInteger(before)&&before>0?before:night.roundNumber+1;
         const docs=await db.collection(`privateNights/${code}/rounds`).where('number','<',boundary).orderBy('number','desc').limit(20).get();
@@ -106,8 +118,9 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
       const user=await profile(request),{code,action,payload={}}=request.data||{};
       if(!payload||typeof payload!=='object'||Array.isArray(payload))fail('invalid-argument','Invalid private room request');
       const manual=['manualAdd','manualConfirm','manualWatch'].includes(action);
-      if(!validCode(code)||!['create','continue','delete','join','next','end','sound','resetDisplay','start','confirm','watch','openAuction','auctionBid','settle','redeem','manualAdd','manualConfirm','manualWatch'].includes(action))fail('invalid-argument','Invalid private room request');
-      if(manual||['create','continue','delete','next','end','sound','resetDisplay','start','openAuction'].includes(action))requireAccount(request);
+      const hostAction=manual||['create','continue','delete','next','end','sound','resetDisplay','start','openAuction','remindBets','removePlayer'].includes(action);
+      if(!validCode(code)||!['create','continue','delete','join','next','end','sound','resetDisplay','start','confirm','watch','openAuction','auctionBid','settle','redeem','manualAdd','manualConfirm','manualWatch','draftStatus','remindBets','renamePlayer','removePlayer'].includes(action))fail('invalid-argument','Invalid private room request');
+      if(hostAction)requireAccount(request);
       const config=['create','continue','next'].includes(action)?nightRaceConfig(payload.race):null;
       if(action==='create'&&(typeof payload.name!=='string'||!payload.name.trim()||payload.name.length>100))fail('invalid-argument','Enter a name for your private room');
       // Generate capabilities outside retries; no client can choose a host or display token.
@@ -132,7 +145,7 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
           const next=newNightRound(night,2,config,now);tx.set(nr,night);tx.set(roundRef(code,1),{number:1,legacyCode:code});tx.set(roundRef(code,2),{number:2,races:{[next.code]:next}});tx.set(sourceRef,{races:{...all,[code]:{...source,continuationCode:code}}});return;
         }
         if(!night)fail('not-found','private room not found');
-        const memberName=privateMemberName(night,user.uid),host=night.hostUid===user.uid;
+        const memberName=privateMemberName(night,user.uid),removed=removedMember(night,user.uid),host=night.hostUid===user.uid;
         if(action==='delete'){
           if(!host)fail('permission-denied','Only the host can delete this private room');
           if(night.deletedAt!==undefined)return;
@@ -142,17 +155,19 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
           return;
         }
         if(night.deletedAt!==undefined)fail('not-found','This private room was deleted by the host');
+        if(removed&&action!=='redeem')fail('permission-denied','The host removed you from this room');
         if(action==='join'){
           if(memberName)return;
           if(night.closed)fail('failed-precondition','This private room has ended');
           if((user.isGuest||payload.token)&&(!validInviteToken(payload.token)||payload.token!==night.inviteToken))fail('permission-denied','Use the invitation link from the host');
-          const name=availableMemberName(night.members,user.isGuest?guestName(payload.name):user.username),rr=roundRef(code,night.roundNumber),race=roundFrom(await tx.get(rr));
-          night={...night,members:{...night.members,[name]:{uid:user.uid,isGuest:user.isGuest}}};tx.set(nr,night);tx.set(membershipRef(user.uid,code),{created:now});
+          const rr=roundRef(code,night.roundNumber),race=roundFrom(await tx.get(rr));
+          const name=availableMemberName({...night.members,...race.members},user.isGuest?guestName(payload.name):user.username);
+          night={...night,rosterVersion:rosterVersion(night)+1,members:{...night.members,[name]:{uid:user.uid,isGuest:user.isGuest}}};tx.set(nr,night);tx.set(membershipRef(user.uid,code),{created:now});
           // A late arrival watches this race and is carried into the next. Existing tickets never change.
           if(!race.started&&!race.finished){race.members[name]={uid:user.uid,isGuest:user.isGuest,bets:{},pot:0,confirmed:false,joinedAt:now};tx.set(rr,{number:night.roundNumber,races:{[race.code]:race}});}return;
         }
-        if(!memberName)fail('permission-denied','This private room is private');
-        if((manual||['next','end','sound','resetDisplay','start','openAuction'].includes(action))&&!host)fail('permission-denied','Only the host can do that');
+        if(!memberName&&!removed)fail('permission-denied','This private room is private');
+        if(hostAction&&!host)fail('permission-denied','Only the host can do that');
         if(action==='sound'){if(!['tv','phones'].includes(payload.output))fail('invalid-argument','Choose TV or phones');tx.update(nr,{soundOutput:payload.output});return;}
         if(action==='resetDisplay'){tx.update(nr,{displayToken:display});return;}
         const number=action==='redeem'?payload.roundNumber:night.roundNumber;
@@ -171,9 +186,64 @@ export function createRaceNightGateway(db,{clock=Date.now}={}){
         if(action==='end'){if(race.started&&!race.finished)fail('failed-precondition','Let the race finish first');tx.update(nr,{closed:true});return;}
         if(night.closed&&!['redeem','settle'].includes(action))fail('failed-precondition','This private room has ended');
         if(action!=='redeem'&&payload.roundNumber!==number)fail('failed-precondition','A new race has opened. Refresh before placing an entry.');
+        if(action==='renamePlayer'){
+          let name;try{name=guestName(payload.data?.name);}catch(error){fail('invalid-argument',error.message);}
+          if(name===memberName)return;
+          const seats=[...Object.entries(night.members),...Object.entries(race.members)];
+          const occupied=seats.some(([existing,member])=>member.uid!==user.uid&&foldName(existing)===foldName(name));
+          if(occupied)fail('already-exists','That name is already in use in this room');
+          night.members=withName(night.members,memberName,name);
+          night.rosterVersion=rosterVersion(night)+1;
+          if(host)night.hostUsername=name;
+          tx.set(nr,night);
+          const currentName=privateMemberName(race,user.uid);
+          if(!race.started&&!race.finished&&currentName){
+            race.members=withName(race.members,currentName,name);
+            if(host)race.hostUsername=name;
+            if(race.auction?.highBids)race.auction.highBids=Object.fromEntries(Object.entries(race.auction.highBids).map(([id,bid])=>[id,bid?.uid===user.uid?{...bid,username:name}:bid]));
+            tx.set(rr,{number,races:{[race.code]:race}});
+          }
+          return;
+        }
+        if(action==='removePlayer'){
+          const target=payload.data?.memberName;
+          if(payload.data?.rosterVersion!==rosterVersion(night))fail('failed-precondition','The player list changed. Refresh and choose the player again');
+          if(typeof target!=='string'||!Object.hasOwn(night.members,target))fail('not-found','Player not found in this room');
+          const seat=night.members[target];
+          if(seat.uid===night.hostUid)fail('failed-precondition','The host cannot be removed');
+          delete night.members[target];
+          night.rosterVersion=rosterVersion(night)+1;
+          if(!seat.hostManaged)night.removedMembers={...night.removedMembers,[seat.uid]:{name:target}};
+          tx.set(nr,night);
+          const current=Object.entries(race.members).find(([,member])=>member.uid===seat.uid);
+          if(current&&!race.started&&!race.finished){
+            const [currentName,member]=current;
+            const hasBid=Object.values(race.auction?.highBids||{}).some(bid=>bid?.uid===seat.uid);
+            if(member.confirmed||member.pot>0||hasBid)race.members[currentName]={...member,removed:true,draftPending:false,confirmReminderAt:null};
+            else delete race.members[currentName];
+            tx.set(rr,{number,races:{[race.code]:race}});
+          }
+          return;
+        }
+        if(action==='draftStatus'||action==='remindBets'){
+          if(race.started||race.finished)fail('failed-precondition','Betting has closed');
+          if(action==='draftStatus'){
+            if(typeof payload.data?.pending!=='boolean')fail('invalid-argument','Invalid draft status');
+            const member=race.members[memberName];
+            if(!canRemindBettor(member)||Boolean(member.draftPending)===payload.data.pending)return;
+            member.draftPending=payload.data.pending;
+          }else{
+            const target=payload.data?.memberName;
+            if(target!==undefined&&(typeof target!=='string'||!Object.hasOwn(race.members,target)))fail('invalid-argument','Choose a player in this race');
+            const names=target===undefined?privateDraftNames(race):[target];
+            for(const name of names)if(canRemindBettor(race.members[name]))race.members[name].confirmReminderAt=now;
+          }
+          tx.set(rr,{number,races:{[race.code]:race}});return;
+        }
         if(manual){
+          const oldSize=Object.keys(night.members).length;
           hostManagedEntry({night,race,uid:user.uid,action,data:payload.data,now,entryUid});
-          if(action==='manualAdd')tx.set(nr,night);
+          if(action==='manualAdd'&&Object.keys(night.members).length!==oldSize){night.rosterVersion=rosterVersion(night)+1;tx.set(nr,night);}
           tx.set(rr,{number,races:{[race.code]:race}});return;
         }
         // Reuse the tested private auction, finance, race and redemption rules in
